@@ -11,6 +11,7 @@ enum Role {
   admin
   site_supervisor
   accountant
+  contractor
 }
 
 enum InvoiceStatus {
@@ -18,6 +19,13 @@ enum InvoiceStatus {
   approved
   rejected
   voided
+}
+
+enum RequestStatus {
+  pending
+  approved
+  rejected
+  cancelled
 }
 
 enum VendorTxnType {
@@ -37,19 +45,34 @@ enum PaymentMethod {
 }
 
 model User {
-  id         String   @id @default(cuid())
-  name       String
-  email      String   @unique
-  password   String
-  role       Role
-  isActive   Boolean  @default(true)
-  isArchived Boolean  @default(false)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  password     String
+  role         Role
+  isActive     Boolean  @default(true)
+  isArchived   Boolean  @default(false)
+  contractorId String?  @unique
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  contractor Contractor? @relation(fields: [contractorId], references: [id])
 
   invoices           Invoice[]           @relation("SubmittedInvoices")
   bills              Bill[]              @relation("SubmittedBills")
   vendorTransactions VendorTransaction[] @relation("PerformedTransactions")
+
+  siteAssignments UserSite[]
+
+  createdWorkDoneRequests  WorkDoneRequest[]       @relation("CreatedWorkDoneRequests")
+  reviewedWorkDoneRequests WorkDoneRequest[]       @relation("ReviewedWorkDoneRequests")
+  workDoneRequestChanges   WorkDoneRequestChange[]
+
+  createdDemandRequests  DemandRequest[] @relation("CreatedDemandRequests")
+  reviewedDemandRequests DemandRequest[] @relation("ReviewedDemandRequests")
+
+  createdGoodsReceipts  GoodsReceipt[] @relation("CreatedGoodsReceipts")
+  reviewedGoodsReceipts GoodsReceipt[] @relation("ReviewedGoodsReceipts")
 }
 
 model Vendor {
@@ -72,9 +95,10 @@ model Vendor {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  invoices     Invoice[]
-  bills        Bill[]
-  transactions VendorTransaction[]
+  invoices       Invoice[]
+  bills          Bill[]
+  transactions   VendorTransaction[]
+  demandRequests DemandRequest[]
 }
 
 model Site {
@@ -90,6 +114,11 @@ model Site {
 
   invoices Invoice[]
   bills    Bill[]
+
+  userAssignments  UserSite[]
+  workDoneRequests WorkDoneRequest[]
+  demandRequests   DemandRequest[]
+  goodsReceipts    GoodsReceipt[]
 }
 
 model Task {
@@ -237,4 +266,168 @@ model VendorTransaction {
   performedBy User                @relation("PerformedTransactions", fields: [performedById], references: [id])
   reverses    VendorTransaction?  @relation("Reversal", fields: [reversesId], references: [id])
   reversedBy  VendorTransaction[] @relation("Reversal")
+}
+
+// ─── Mobile app, Phase 1 ─────────────────────────────────────────────────────
+// Contractor is a separate paid-party table (not a type on Vendor — client
+// decision 2026-11-30). ContractorTransaction / ContractorBill are Phase 5.
+
+model Contractor {
+  id             String   @id @default(cuid())
+  name           String
+  contactPerson  String?
+  phone          String?
+  email          String?
+  address        String?
+  bankName       String?
+  accountTitle   String?
+  accountNumber  String?
+  iban           String?
+  branchCode     String?
+  openingBalance Decimal  @default(0)
+  currentBalance Decimal  @default(0)
+  advanceBalance Decimal  @default(0)
+  isActive       Boolean  @default(true)
+  isArchived     Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user             User?
+  workDoneRequests WorkDoneRequest[]
+}
+
+// Shared by contractor and site_supervisor site-scoping (client update 2026-11-30).
+model UserSite {
+  id        String   @id @default(cuid())
+  userId    String
+  siteId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+  site Site @relation(fields: [siteId], references: [id])
+
+  @@unique([userId, siteId])
+}
+
+model WorkDoneRequest {
+  id           String @id @default(cuid())
+  siteId       String
+  contractorId String
+  createdById  String
+
+  description String
+  quantity    Decimal
+  unit        String
+  rate        Decimal
+  amount      Decimal
+
+  // Filled on approve/modify — always populated once reviewed, even if unchanged
+  // from the submitted values, so submitted vs. approved can always be compared.
+  approvedQuantity Decimal?
+  approvedRate     Decimal?
+  approvedAmount   Decimal?
+
+  photoUrls           String[]
+  inspectionNotes     String?
+  inspectionPhotoUrls String[]
+
+  status       RequestStatus @default(pending)
+  // Set server-side when createdById === reviewedById (a supervisor created
+  // AND approved their own on-behalf-of request) — never client-supplied.
+  selfApproved Boolean       @default(false)
+
+  reviewedById    String?
+  reviewedAt      DateTime?
+  rejectionReason String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  site       Site       @relation(fields: [siteId], references: [id])
+  contractor Contractor @relation(fields: [contractorId], references: [id])
+  createdBy  User       @relation("CreatedWorkDoneRequests", fields: [createdById], references: [id])
+  reviewedBy User?      @relation("ReviewedWorkDoneRequests", fields: [reviewedById], references: [id])
+
+  changes WorkDoneRequestChange[]
+}
+
+model WorkDoneRequestChange {
+  id                String   @id @default(cuid())
+  workDoneRequestId String
+  field             String
+  oldValue          String?
+  newValue          String?
+  changedById       String
+  changedAt         DateTime @default(now())
+
+  workDoneRequest WorkDoneRequest @relation(fields: [workDoneRequestId], references: [id], onDelete: Cascade)
+  changedBy       User            @relation(fields: [changedById], references: [id])
+}
+
+model DemandRequest {
+  id          String  @id @default(cuid())
+  siteId      String
+  createdById String
+  vendorId    String?
+
+  status          RequestStatus @default(pending)
+  reviewedById    String?
+  reviewedAt      DateTime?
+  rejectionReason String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  site       Site    @relation(fields: [siteId], references: [id])
+  createdBy  User    @relation("CreatedDemandRequests", fields: [createdById], references: [id])
+  reviewedBy User?   @relation("ReviewedDemandRequests", fields: [reviewedById], references: [id])
+  vendor     Vendor? @relation(fields: [vendorId], references: [id])
+
+  lineItems     DemandLineItem[]
+  goodsReceipts GoodsReceipt[]
+}
+
+model DemandLineItem {
+  id              String  @id @default(cuid())
+  demandRequestId String
+  item            String
+  quantity        Decimal
+  unit            String
+
+  demandRequest DemandRequest @relation(fields: [demandRequestId], references: [id], onDelete: Cascade)
+}
+
+model GoodsReceipt {
+  id              String  @id @default(cuid())
+  siteId          String
+  createdById     String
+  demandRequestId String?
+
+  photoUrls String[]
+  notes     String?
+
+  status          RequestStatus @default(pending)
+  reviewedById    String?
+  reviewedAt      DateTime?
+  rejectionReason String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  site          Site           @relation(fields: [siteId], references: [id])
+  createdBy     User           @relation("CreatedGoodsReceipts", fields: [createdById], references: [id])
+  reviewedBy    User?          @relation("ReviewedGoodsReceipts", fields: [reviewedById], references: [id])
+  demandRequest DemandRequest? @relation(fields: [demandRequestId], references: [id])
+
+  lineItems GoodsReceiptLineItem[]
+}
+
+model GoodsReceiptLineItem {
+  id             String  @id @default(cuid())
+  goodsReceiptId String
+  item           String
+  quantity       Decimal
+  unit           String
+
+  goodsReceipt GoodsReceipt @relation(fields: [goodsReceiptId], references: [id], onDelete: Cascade)
 }
