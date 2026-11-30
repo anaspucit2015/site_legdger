@@ -5,7 +5,9 @@
 
 ## Next step
 
-Phase 1 backend is built, migrated locally, and passing (build + 12 Jest tests). **Stopped for your review — nothing committed, nothing deployed.** See the Phase 1 log entry below for the full file list, test results, and open items before Phase 2 (Expo scaffold) starts.
+Phase 1 (backend) and Phase 2 (Expo scaffold) are both built and passing checks. **Stopped for your review — nothing committed, nothing deployed.** See the Phase 1 and Phase 2 log entries below for file lists, check results, and open items before Phase 3 (contractor forms) starts.
+
+Commit scoping, effective now (per your 2026-12-01 instruction): every commit stays within exactly one of `backend/`, `frontend/`, `mobile/`, or `docs/` — never mixed. No root-level `package.json`/workspace/lock file is added or changed.
 
 ## Decision (finalized 2026-11-30) — Option B, fully separate Contractor flow
 
@@ -27,7 +29,7 @@ Phase 1 backend is built, migrated locally, and passing (build + 12 Jest tests).
 ### Rollout order (so no supervisor loses access in production)
 1. Apply the additive migration locally (new tables, `UserSite`, `Role.contractor`, etc.) — no behavior change yet, nothing enforces anything.
 2. Write an idempotent backfill script that assigns every existing `site_supervisor` to every existing `Site` (the safe broad default, since no per-supervisor site list exists yet to narrow it). **Client-confirmed 2026-11-30:** this default is approved, and the script is a **one-time, manually-run** script only — it must never run automatically, and never re-runs itself against newly-created sites after the fact. New sites get assigned manually afterward via the site-assignment endpoint.
-3. Build the new endpoints (work requests, demands, GRNs) with site-scoping **enforced from day one** — safe to do, since nothing existing depends on them being unscoped. (`ContractorBill` moved to Phase 5 — see below — so it isn't part of this enforcement yet.)
+3. Build the new endpoints (work requests, demands, GRNs) with site-scoping **enforced from day one** — safe to do, since nothing existing depends on them being unscoped. (`ContractorBill` moved to Phase 6 — see below — so it isn't part of this enforcement yet.)
 4. Build the site-assignment management endpoint (`admin`/`accountant`-guarded) so assignments can be edited going forward, including for any supervisor added after the backfill.
 5. For staging/production (not part of Phase 1 — Phase 1 is local-dev only): client takes a Neon backup branch first (existing working rule) → apply the migration → run the backfill script once → verify a count query shows zero supervisors with no site assignment → only then deploy/enable the new endpoints. Existing invoice/bill/site/report endpoints are not touched by any of this, so there is no "flip a switch and something existing breaks" moment — the only risk the backfill guards against is a supervisor hitting the new mobile flow before being assigned anywhere.
 
@@ -37,8 +39,9 @@ Phase 1 backend is built, migrated locally, and passing (build + 12 Jest tests).
 - Backend tests: `cd backend && npm test` (unit tests, mocked Prisma — no test database needed). Build: `npm run build`.
 - Prisma migrations: `npx prisma migrate deploy` (this checkout's non-interactive terminal can't use `migrate dev`; `migrate diff` + a hand-placed migration file + `migrate deploy` was used instead for Phase 1 — see the Phase 1 log entry).
 - Supervisor site-assignment backfill (one-time, manual, run once per environment before enabling the new endpoints there): `cd backend && npx ts-node prisma/backfill-supervisor-sites.ts`.
-- Mobile app: does not exist yet (created in Phase 2).
-- Environment variables the mobile app needs: none yet — to be listed here (names only, never values) once Phase 2 defines them.
+- Mobile app: `cd mobile && npm install && cp .env.example .env.local` (edit `EXPO_PUBLIC_API_URL` per the comments in `.env.example`), then `npx expo start`. Android emulator or Expo Go — see `mobile/README.md`.
+- Mobile app checks: `npx tsc --noEmit`, `npx expo lint`, `npx expo-doctor`.
+- Environment variables the mobile app needs (names only): `EXPO_PUBLIC_API_URL` — the backend base URL. Not secret (no values needed here either way).
 
 ## Confirmed flow (short)
 
@@ -48,18 +51,25 @@ Phase 1 backend is built, migrated locally, and passing (build + 12 Jest tests).
 - **Scope:** mobile covers only this flow (requests, approvals). Payments, reports and balances stay on the web. Android only, via Expo.
 - **Do NOT change:** existing invoice, bill, vendor ledger, BalanceService, advance, payment, report logic, or the existing vendor bill flow. Only additive changes.
 
+## What goes to production
+
+- **Backend phases** (`backend/`) go to production — deployed on **Render**.
+- **Web admin screens** (`frontend/`, including the new Phase 5 admin/accountant screens) go to production — deployed on **Vercel**.
+- **`mobile/`** is an **Android APK** (Phase 8, EAS build) — it is **not deployed** to Render/Vercel or any app store in this plan; it's distributed as a build artifact installed directly on devices.
+
 ## Phase status
 
 | Phase | What | Status |
 |---|---|---|
-| 0 | Read-only exploration and written plan. No code. | DONE — awaiting approval |
+| 0 | Read-only exploration and written plan. No code. | DONE — approved |
 | 1 | Backend: `contractor` role, site assignment, party link, Work Done / Demand / GRN requests, approve, modify, reject | DONE — awaiting review |
-| 2 | Expo app scaffold in `mobile/`: login, role-based navigation, API client | NOT STARTED |
+| 2 | Expo app scaffold in `mobile/`: login, role-based navigation, API client | DONE — awaiting review |
 | 3 | Contractor screens: three forms with photos, my requests with status, resubmit | NOT STARTED |
 | 4 | Supervisor screens: pending list, inspection notes and photos, approve / modify / reject | NOT STARTED |
-| 5 | Auto-generated contractor bill on approved work, balance and payments through the existing vendor ledger, web screens for contractors | NOT STARTED |
-| 6 | Offline support for the forms | NOT STARTED |
-| 7 | Android build (EAS APK) and distribution | NOT STARTED |
+| 5 | Web (admin/accountant): create contractor, assign sites to supervisors and contractors, list requests — added 2026-12-01 | NOT STARTED |
+| 6 | Auto-generated contractor bill on approved work, balance and payments through the existing vendor ledger, web screens for contractors | NOT STARTED |
+| 7 | Offline support for the forms | NOT STARTED |
+| 8 | Android build (EAS APK) and distribution | NOT STARTED |
 
 ## Phase log
 
@@ -67,7 +77,7 @@ Phase 1 backend is built, migrated locally, and passing (build + 12 Jest tests).
 
 - Branch `feature/mobile` created from local `main` (`ee41a0d`, matches last-known `origin/main`; a live `git fetch` timed out at creation time, so this should be double-checked against origin before anything is pushed or merged).
 - This file created.
-- Read-only exploration completed across four areas (findings below), plan for Phases 1-5 written. **No code written yet — stopped here for approval, per the working rules.**
+- Read-only exploration completed across four areas (findings below), plan for Phases 1-6 written. **No code written yet — stopped here for approval, per the working rules.**
 
 #### 1. Roles & auth today
 
@@ -95,25 +105,25 @@ Phase 1 backend is built, migrated locally, and passing (build + 12 Jest tests).
 
 - `Vendor` (`backend/prisma/schema.prisma:55-78`) is a thin, generic "paid party": name/contact/bank fields, `openingBalance`, `currentBalance`, `advanceBalance`, `isActive/isArchived`. **Nothing goods-specific lives on it.**
 - No separate `BalanceService` — balance math is inlined in `bills.service.ts`. Every balance-affecting action writes an append-only `VendorTransaction` row (`type`: `ADVANCE_GIVEN | BILL_APPROVED | VENDOR_PAYMENT | ADVANCE_APPLIED | REVERSAL`, plus `outstandingAfter`/`advanceAfter`). There are no separate Advance/Payment models — both are just `VendorTransaction` rows.
-- Bill rule (the exact rule Phase 5 must follow): **create** allowed for `site_supervisor`, `admin`, `accountant` — starts `status: 'pending'` always, *except* `admin` can create directly as `'approved'`. **Approve/reject**: `admin`, `accountant` only. **Void**: `admin` only (reverses the ledger entry). A bill links via nullable `vendorId`; balance only moves once a vendor is set and the bill is approved.
+- Bill rule (the exact rule Phase 6 must follow): **create** allowed for `site_supervisor`, `admin`, `accountant` — starts `status: 'pending'` always, *except* `admin` can create directly as `'approved'`. **Approve/reject**: `admin`, `accountant` only. **Void**: `admin` only (reverses the ledger entry). A bill links via nullable `vendorId`; balance only moves once a vendor is set and the bill is approved.
 - Frontend vendor screens to mirror for contractors: `frontend/app/(dashboard)/admin/vendors/`, `admin/balance/vendor/`, `accountant/balance/vendor/`, `components/vendor-payments-page.tsx`, `lib/api/vendorsApi.ts`.
 
 #### 5. Decision: Option B — fully separate `Contractor` flow (finalized 2026-11-30)
 
 Superseded from the earlier Option A recommendation. Client decision: separate `Contractor`/`ContractorTransaction`/`ContractorBill` tables, copying the existing vendor/bill patterns as new code rather than sharing or branching them. `Vendor`, `VendorTransaction`, `Bill`, `BalanceService` and report code stay completely untouched — no new FK on `Bill`, no conditional logic added anywhere in the existing services. See "Decision" section at the top of this file for the full rationale and the open item about supervisor site-scoping.
 
-#### 6. Concrete plan, Phases 1-5 (revised for Option B)
+#### 6. Concrete plan, Phases 1-6 (revised for Option B)
 
-**Phase 1 scope narrowed (client decision 2026-11-30):** `ContractorTransaction` and `ContractorBill` (the ledger and the generated bill) move to **Phase 5**. Phase 1 is schema + CRUD + approve/modify/reject + site-scoping only, for `Contractor` (party + login link), `UserSite`, `WorkDoneRequest`, `DemandRequest`, `GoodsReceipt`. `WorkDoneRequest` does **not** get a `contractorBillId` FK yet (that table doesn't exist until Phase 5) — it's added in Phase 5's migration alongside `ContractorBill`, additive at that point too.
+**Phase 1 scope narrowed (client decision 2026-11-30):** `ContractorTransaction` and `ContractorBill` (the ledger and the generated bill) move to **Phase 6**. Phase 1 is schema + CRUD + approve/modify/reject + site-scoping only, for `Contractor` (party + login link), `UserSite`, `WorkDoneRequest`, `DemandRequest`, `GoodsReceipt`. `WorkDoneRequest` does **not** get a `contractorBillId` FK yet (that table doesn't exist until Phase 6) — it's added in Phase 6's migration alongside `ContractorBill`, additive at that point too.
 
 **Phase 1 — backend (additive migration + entirely new modules, zero changes to existing vendor/bill code)**
 - Prisma migration, additive only, applied to local dev DB only:
   - Add `contractor` to the `Role` enum.
-  - New `Contractor` model, mirroring `Vendor`'s party fields as a separate table: name/contact/bank details, `openingBalance`, `currentBalance`, `advanceBalance`, `isActive`/`isArchived`, timestamps. (Balance fields exist on the row now; nothing writes to them until Phase 5's ledger/bill work.)
+  - New `Contractor` model, mirroring `Vendor`'s party fields as a separate table: name/contact/bank details, `openingBalance`, `currentBalance`, `advanceBalance`, `isActive`/`isArchived`, timestamps. (Balance fields exist on the row now; nothing writes to them until Phase 6's ledger/bill work.)
   - Link login to party record: nullable unique `contractorId` on `User`. New precedent (no one-to-one FK from `User` exists today) — same as flagged in finding #3.
   - New `UserSite` join table (`userId, siteId, @@unique([userId, siteId])`) — **shared by contractors and supervisors** (per the 2026-11-30 client update). Assignment is mandatory for supervisors going forward; see the backfill requirement and rollout order above before this is enforced anywhere beyond local dev.
   - New request models, each with `siteId`, `createdById`, `status`, `reviewedById`, `reviewedAt`, `rejectionReason`, timestamps:
-    - `WorkDoneRequest`: `description, quantity, unit, rate, amount` (submitted) + `approvedQuantity, approvedRate, approvedAmount` (nullable, filled on approve/modify) + `inspectionNotes` + `photoUrls String[]` + `inspectionPhotoUrls String[]` + a `WorkDoneRequestChange` history table (`field, oldValue, newValue, changedBy, changedAt`) for the audit trail + an explicit `contractorId` FK (separate from `createdById`) identifying whose request/bill this is, since `createdById` can now be a supervisor acting on the contractor's behalf + a `selfApproved Boolean @default(false)` field, set server-side when `createdById === reviewedById` at approval time. No `contractorBillId` yet — added additively in Phase 5 once `ContractorBill` exists.
+    - `WorkDoneRequest`: `description, quantity, unit, rate, amount` (submitted) + `approvedQuantity, approvedRate, approvedAmount` (nullable, filled on approve/modify) + `inspectionNotes` + `photoUrls String[]` + `inspectionPhotoUrls String[]` + a `WorkDoneRequestChange` history table (`field, oldValue, newValue, changedBy, changedAt`) for the audit trail + an explicit `contractorId` FK (separate from `createdById`) identifying whose request/bill this is, since `createdById` can now be a supervisor acting on the contractor's behalf + a `selfApproved Boolean @default(false)` field, set server-side when `createdById === reviewedById` at approval time. No `contractorBillId` yet — added additively in Phase 6 once `ContractorBill` exists.
     - `DemandRequest` + `DemandLineItem(item, quantity, unit)`, optional `vendorId` (goods still flow to the existing, unchanged vendor bill path). Contractor-only creation, per the client's wording — the on-behalf-of pattern is Work Done Request only.
     - `GoodsReceipt` + `GoodsReceiptLineItem(item, quantity, unit)`, optional link to an approved `DemandRequest`, `photoUrls String[]`. Contractor-only creation.
 - Endpoints:
@@ -121,7 +131,7 @@ Superseded from the earlier Option A recommendation. Client decision: separate `
   - `POST /users`: add a guard/validation to **reject `role: contractor`** explicitly (small, additive change — only adds a rejection branch for the new role value; no behavior change for `admin`/`accountant`/`site_supervisor` creation).
   - Site-assignment endpoint, guarded to `admin` **and** `accountant`: manage `UserSite` rows for either a contractor or a supervisor.
   - Contractor: create/list-own/view-own/edit-or-cancel-while-pending/resubmit-after-rejected for the three request types, scoped to their `UserSite` sites.
-  - Supervisor: create a Work Done Request on behalf of a contractor (contractor picklist restricted to a contractor sharing the **same** site as the supervisor for that specific request — the shared-site rule above); list pending, view, approve / modify-and-approve / reject (reason required) — **site-scoped to their `UserSite` assignments** for the three Phase 1 entities (work requests, demands, GRNs). Existing invoice/bill/site/report endpoints are untouched. (Contractor-bill site-scoping is a Phase 5 concern, once `ContractorBill` exists.)
+  - Supervisor: create a Work Done Request on behalf of a contractor (contractor picklist restricted to a contractor sharing the **same** site as the supervisor for that specific request — the shared-site rule above); list pending, view, approve / modify-and-approve / reject (reason required) — **site-scoped to their `UserSite` assignments** for the three Phase 1 entities (work requests, demands, GRNs). Existing invoice/bill/site/report endpoints are untouched. (Contractor-bill site-scoping is a Phase 6 concern, once `ContractorBill` exists.)
   - Admin: read-all.
   - A seed/admin backfill script, run manually once (not wired into any automatic trigger, and never re-run against newly-created sites): assigns every existing `site_supervisor` to every existing `Site`, to be run before enforcement goes live anywhere beyond local dev (see rollout order above).
 - Reuse the presigned-upload endpoint unchanged; store returned `objectUrl`s into the new `String[]` columns.
@@ -136,7 +146,14 @@ Superseded from the earlier Option A recommendation. Client decision: separate `
 
 **Phase 3/4 — screens**: unchanged in shape; supervisor screens DO filter/scope by assigned site (superseded by the 2026-11-30 client update above — supervisor site-scoping is mandatory, not deferred).
 
-**Phase 5 — contractor bill generation (revised scope, moved here from Phase 1 per client decision 2026-11-30)**
+**Phase 5 — web (admin/accountant) screens (added 2026-12-01, between Phase 4 and the old Phase 5)**
+- `frontend/`, new admin/accountant-only screens, reusing the Phase 1 endpoints directly (no new backend work expected — flag back if a gap is found while building):
+  - Create contractor (`POST /contractors`): name/login, party details, initial site assignment, in one form.
+  - Assign sites to supervisors and to contractors (`POST`/`GET`/`DELETE /site-assignments`), guarded to `admin`/`accountant` same as the API.
+  - List Work Done / Demand / GRN requests (read-only for now — approve/modify/reject stays supervisor-only on mobile, per the confirmed flow: "Admin only reviews for mistakes").
+- This is the only phase that goes on the web before Phase 6; it exists so admin/accountant aren't blocked on the mobile app to create a contractor or fix a site assignment.
+
+**Phase 6 — contractor bill generation (revised scope, moved here from Phase 1 per client decision 2026-11-30)**
 - Migration adds `ContractorTransaction` (mirrors `VendorTransaction`) and `ContractorBill` (+ line items, mirrors `Bill`), plus the `contractorBillId` unique FK on `WorkDoneRequest` added additively at this point.
 - On `WorkDoneRequest` approval, create a `ContractorBill` through **new**, copied bill-creation logic (not the existing `bills.service.ts` path, not shared code) against the contractor's linked `Contractor` row.
 - Status: proposed `pending`, **pending explicit client confirmation** — do not finalize without an answer, since `ContractorBill` is a new model with no existing rule to literally inherit.
@@ -145,7 +162,7 @@ Superseded from the earlier Option A recommendation. Client decision: separate `
 - Web: fully separate contractor screens (list, balance, payment, report) under their own routes, copying the vendor screen pattern as new components — not a filtered vendor list.
 - Any supervisor-facing contractor-bill view also gets site-scoping at this point, consistent with the Phase 1 pattern.
 
-- Open item before Phase 5: `ContractorBill`'s starting status (currently proposed `pending`, awaiting client confirmation).
+- Open item before Phase 6: `ContractorBill`'s starting status (currently proposed `pending`, awaiting client confirmation).
 
 ### Phase 1 — DONE (2026-11-30), awaiting client review
 
@@ -177,11 +194,35 @@ Built, migrated to local dev DB, build clean, 12/12 Jest tests passing. **Nothin
 
 **Decisions made while implementing (small, additive, flagging per the working rules):**
 - Request statuses got their own `RequestStatus` enum rather than reusing `InvoiceStatus`, since `voided` doesn't apply to requests and `cancelled` does — same shape/spirit, separate enum so it can't drift against bill semantics.
-- `approvedQuantity/Rate/Amount` are always populated on approval (defaulting to the submitted values when nothing was changed), not left null when unmodified, so "submitted vs. approved" can always be compared later and Phase 5's billing always has a single source of amount to use.
+- `approvedQuantity/Rate/Amount` are always populated on approval (defaulting to the submitted values when nothing was changed), not left null when unmodified, so "submitted vs. approved" can always be compared later and Phase 6's billing always has a single source of amount to use.
 - `GET /contractors` is also readable by `site_supervisor` (scoped to their assigned sites) — needed so the mobile app can offer a valid contractor picklist for the on-behalf-of flow; not explicitly requested but a direct consequence of that feature.
 
 **Open items (unchanged from before this phase, still need your input):**
-1. `ContractorBill`'s starting status for Phase 5 (proposed `pending`) — still awaiting your confirmation with the client.
+1. `ContractorBill`'s starting status for Phase 6 (proposed `pending`) — still awaiting your confirmation with the client.
 2. The backfill script's broad default (every existing supervisor → every existing site) is approved for the one-time run; it has not been run yet in any environment — it's a script in the repo, ready for you to run locally first, then (per the rollout order above) in staging/production after taking your own Neon backup branch.
 
 **Not done, by design (confirm before Phase 2):** nothing was committed to `feature/mobile`, and no migration was applied anywhere beyond this local dev DB.
+
+### Phase 2 — DONE (2026-12-01), awaiting client review
+
+Expo app scaffolded in `mobile/`, all checks passing. **Nothing committed.**
+
+**Scaffold:** `npx create-expo-app@latest mobile` (default template, Expo SDK 58, TypeScript, expo-router, `src/app/` routing, `typedRoutes` + `reactCompiler` experiments on). Added `expo-secure-store`, `@reduxjs/toolkit`, `react-redux` via `npx expo install` (per the project's own `AGENTS.md`, which also flagged that Expo SDK 58 is newer than training data — current API names below were confirmed against the live docs, not memory). Removed the template's demo screens/components (`explore.tsx`, the two-tab `app-tabs.*`, `animated-icon.*`, `external-link.tsx`, `hint-row.tsx`, `web-badge.tsx`) — kept the generically useful theme/hook primitives (`themed-text`, `themed-view`, `use-color-scheme`, `constants/theme.ts`).
+
+**Auth + navigation** (`src/`):
+- `auth/secureStore.ts` — JWT + user JSON in `expo-secure-store` (`saveAuth`/`loadAuth`/`clearAuth`). Android/iOS only — not supported on web, which is fine since this app is Android-only per the confirmed flow.
+- `store/authSlice.ts` + `store/store.ts` — `token`, `user`, and a `bootstrapped` flag (set once `secureStore` has been checked on app start).
+- `api/baseApi.ts` + `api/authApi.ts` — RTK Query, mirroring `frontend/lib/api/baseApi.ts`'s shape (`fetchBaseQuery`, bearer header from state, 401 → clear credentials). Base URL from `EXPO_PUBLIC_API_URL` (Expo's client-exposed env var convention), not hardcoded.
+- `app/_layout.tsx` — root layout: waits for the `bootstrapped` flag (showing a spinner under the native splash screen) before rendering navigation, then uses `Stack.Protected` (the current SDK 58 API, confirmed against the live docs — nested/guard-based protected routes, not the older SDK ≤52 redirect-in-layout pattern) with four mutually-exclusive guards: unauthenticated → `login`, `role === 'contractor'` → `(contractor)` group, `role === 'site_supervisor'` → `(supervisor)` group, any other authenticated role → `unsupported-role`.
+- `app/login.tsx` — email/password form, calls `POST /auth/login`, persists via `secureStore`, dispatches `setCredentials`.
+- `app/unsupported-role.tsx` — the required message screen for roles other than contractor/site_supervisor, with a log-out button.
+- `app/(contractor)/` — tab layout (`index`=Work Done, `demand`, `grn`, `my-requests`), each a placeholder screen for now — the real forms are Phase 3.
+- `app/(supervisor)/` — tab layout (`index`=Pending), placeholder — the real approve/modify/reject screen is Phase 4.
+
+**Config:** `app.json` — name `SiteLedger`, slug `siteledger-mobile`, `android.package: com.siteledger.mobile` (needed for the Phase 8 EAS build). `.env.example` added (not a real `.env`) with `EXPO_PUBLIC_API_URL` guidance, including the Android-emulator-vs-physical-device distinction (`10.0.2.2` vs. LAN IP).
+
+**Checks run (all passing):** `npx tsc --noEmit`, `npx expo lint` (had to fix one pre-existing scaffold lint error in a web-only hook, unrelated to this app's Android target — rewrote a `setState`-in-effect hydration guard to use `useSyncExternalStore`, same behavior), `npx expo-doctor` (20/20).
+
+**Not done, by design:** no code for Phases 3-4 (the placeholder screens are intentionally empty); nothing committed to `feature/mobile`; no EAS/build config yet (Phase 8).
+
+**Next step for you:** review, then say go-ahead to commit (`mobile/` only, per the new commit-scoping rule) and/or start Phase 3.
