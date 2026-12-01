@@ -5,11 +5,13 @@
 
 ## Next step
 
-Phase 1 (backend) and Phase 2 (Expo scaffold) are built, checked, and **committed** to `feature/mobile` as 5 separate scoped commits (`3640635`, `9cacb39`, `e0c2f05`, `9672e6b`, `e0a1cfd`) — backend schema/migration, backend modules+tests, docs, the mobile app, docs again. **Not pushed, not deployed.**
+Phase 1 (backend) and Phase 2 (Expo scaffold) are committed to `feature/mobile` (`3640635`, `9cacb39`, `e0c2f05`, `9672e6b`, `e0a1cfd`, `13ead3d`). The supervisor site-assignment backfill script has been **run against the staging/local-dev Neon database** (same DB for both, confirmed 2026-12-02) — 1 supervisor, 8 sites, 8 assignments created on the first run, 0 on a second run confirming idempotency, 0 supervisors left unassigned. **Not pushed, not deployed to any other environment.**
 
-Before starting Phase 3 (contractor forms), two things are still open — see the Phase 1 log entry for detail:
+Phase 3 (contractor screens) is **in progress**. Before starting it, three backend gaps surfaced versus what Phase 3 needs (see the "Phase 3 backend addendum" log entry): a self-service site-assignments endpoint, a `notes` field on `DemandRequest`, and edit/cancel/resubmit on Demand Request and Goods Receipt. All three are built, build and tests pass (6 suites, 26 tests). **The `DemandRequest.notes` migration is staged but NOT applied anywhere** — it needs a Neon backup branch taken first (staging and local dev share one database), then `npx prisma migrate deploy`.
+
+Open items still outstanding:
 1. `ContractorBill`'s starting status for Phase 6 — needs your confirmation with the client (does not block Phase 3/4, only Phase 6).
-2. The supervisor site-assignment backfill script (`backend/prisma/backfill-supervisor-sites.ts`) exists but has not been run anywhere yet, including local dev — run it before relying on site-scoped endpoints with real supervisor accounts.
+2. **Apply the staged migration**: take a Neon backup branch, then run `cd backend && npx prisma migrate deploy` to add `DemandRequest.notes`. Until this runs, `notes` on a Demand Request will fail at the database (column doesn't exist yet) even though the code is already in place.
 
 Commit scoping, effective 2026-12-01: every commit stays within exactly one of `backend/`, `frontend/`, `mobile/`, or `docs/` — never mixed. No root-level `package.json`/workspace/lock file is added or changed.
 
@@ -230,3 +232,26 @@ Expo app scaffolded in `mobile/`, all checks passing. **Nothing committed.**
 **Not done, by design:** no code for Phases 3-4 (the placeholder screens are intentionally empty); nothing committed to `feature/mobile`; no EAS/build config yet (Phase 8).
 
 **Next step for you:** review, then say go-ahead to commit (`mobile/` only, per the new commit-scoping rule) and/or start Phase 3.
+
+### Phase 3 backend addendum — DONE (2026-12-02), pending migration
+
+Before building the Phase 3 mobile screens, checked the Phase 1 endpoints against what Phase 3 actually needs and found three gaps. Flagged them instead of working around them silently; you approved fixing all three as a backend-only addition. Build clean, 6 suites / 26 tests passing (up from 3 suites / 12 tests in Phase 1).
+
+**Gap 1 — no self-service "my assigned sites" endpoint.** `GET /site-assignments` was admin/accountant-only; `GET /sites`/`GET /sites/active` return ALL sites, unscoped. A contractor or supervisor's own JWT had no way to fetch just their own assigned sites, needed for the site picker on all three Phase 3 forms.
+- Added `GET /site-assignments/me` (`site-assignments.controller.ts`), method-level `@Roles('contractor', 'site_supervisor')` overriding the class-level admin/accountant guard (confirmed via `RolesGuard`'s `getAllAndOverride`, method wins over class). Takes no query params — reads only `req.user.id` from the JWT, so a caller can never request another user's assignments.
+- `SiteAssignmentsService.findMine(userId)` — `prisma.userSite.findMany({ where: { userId } })`, same shape as the existing `findAll` but hard-filtered to the one id passed in.
+- `GET /sites` and `GET /sites/active` were left exactly as they were — not widened, per your instruction.
+- Test: `site-assignments.service.spec.ts` — `findMine` only ever queries by the exact userId given it, proven by calling it with two different ids back to back and checking each call's `where`.
+
+**Gap 2 — `DemandRequest` had no `notes` field.** Not in the schema, DTO, or service (only `GoodsReceipt` had `notes`), but the confirmed Demand Request flow needs it.
+- Schema: `notes String?` added to `DemandRequest` (additive, nullable, no other change).
+- **Migration staged, NOT applied**: `backend/prisma/migrations/20261202120000_demand_request_notes/migration.sql` — one line, `ALTER TABLE "DemandRequest" ADD COLUMN "notes" TEXT;`, generated via `prisma migrate diff --from-url ... --to-schema-datamodel` (read-only against the DB) and hand-placed, same non-interactive-terminal workaround as Phase 1. **Waiting on you**: staging and local dev are the same Neon database, so you're taking a backup branch first; once that's done, run `cd backend && npx prisma migrate deploy` to apply it. `npx prisma generate` was run (safe, schema-only, no DB write) so the Prisma Client and `npm run build`/tests already see the new field in types — only the live database column is still missing.
+- `CreateDemandRequestDto.notes?` added; `DemandRequestsService.create` writes `notes: dto.notes ?? null`.
+
+**Gap 3 — no edit/cancel/resubmit for Demand Request or Goods Receipt.** Only `WorkDoneRequestsController` had `PATCH` / `POST :id/cancel` / `POST :id/resubmit`; Demand Request and Goods Receipt only had create/list/view/approve/reject.
+- Added `UpdateDemandRequestDto` (`vendorId?`, `lineItems?`, `notes?`) and `UpdateGoodsReceiptDto` (`demandRequestId?`, `lineItems?`, `photoUrls?`, `notes?`).
+- Added `PATCH :id`, `POST :id/cancel`, `POST :id/resubmit` to both controllers, `@Roles('contractor')`, mirroring `WorkDoneRequestsController` exactly.
+- Both services: `update`/`cancel` only for the creator while `status === 'pending'` (`getOwnPending` helper, same shape as `WorkDoneRequestsService`'s); `resubmit` only for the creator while `status === 'rejected'`, resets `status` to `pending` and clears `reviewedById`/`reviewedAt`/`rejectionReason`. A line-item replace (`lineItems` provided) runs inside `$transaction`: delete the existing line items, then nested-create the new ones alongside the field update. `GoodsReceiptsService` additionally re-validates a changed `demandRequestId` through the same rule as `create` (must be `approved`, same site) — factored into a shared private `assertValidDemandLink`.
+- Tests: `demand-requests.service.spec.ts` and `goods-receipts.service.spec.ts` (both new) — creator-only edit, pending-only edit/cancel, rejected-only resubmit clearing review fields, line-item replacement, and (GRN only) the demand-link re-validation on update.
+
+**Not done, by design:** the migration is staged but not deployed anywhere (see "Next step" above); nothing in this addendum touches `WorkDoneRequest`, `bills`, `vendors`, or any existing endpoint.
