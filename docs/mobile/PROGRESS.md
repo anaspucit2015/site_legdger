@@ -5,13 +5,12 @@
 
 ## Next step
 
-Phase 1 (backend) and Phase 2 (Expo scaffold) are committed to `feature/mobile` (`3640635`, `9cacb39`, `e0c2f05`, `9672e6b`, `e0a1cfd`, `13ead3d`). The supervisor site-assignment backfill script has been **run against the staging/local-dev Neon database** (same DB for both, confirmed 2026-12-02) — 1 supervisor, 8 sites, 8 assignments created on the first run, 0 on a second run confirming idempotency, 0 supervisors left unassigned. **Not pushed, not deployed to any other environment.**
-
-Phase 3 (contractor screens) is **in progress**. Before starting it, three backend gaps surfaced versus what Phase 3 needs (see the "Phase 3 backend addendum" log entry): a self-service site-assignments endpoint, a `notes` field on `DemandRequest`, and edit/cancel/resubmit on Demand Request and Goods Receipt. All three are built, build and tests pass (6 suites, 26 tests). **The `DemandRequest.notes` migration is staged but NOT applied anywhere** — it needs a Neon backup branch taken first (staging and local dev share one database), then `npx prisma migrate deploy`.
+Phases 1 and 2 are committed. Phase 3 (contractor screens: Work Done / Demand / GRN forms, My Requests list, edit/cancel/resubmit) is **built and checked (tsc, lint, expo-doctor all clean) — awaiting your review before committing.** See the Phase 3 log entry below for the file list, the route-structure decision, and exactly how to test each form on your phone.
 
 Open items still outstanding:
 1. `ContractorBill`'s starting status for Phase 6 — needs your confirmation with the client (does not block Phase 3/4, only Phase 6).
-2. **Apply the staged migration**: take a Neon backup branch, then run `cd backend && npx prisma migrate deploy` to add `DemandRequest.notes`. Until this runs, `notes` on a Demand Request will fail at the database (column doesn't exist yet) even though the code is already in place.
+2. **Apply the staged migration**: take a Neon backup branch, then run `cd backend && npx prisma migrate deploy` to add `DemandRequest.notes`. Until this runs, saving notes on a Demand Request will fail at the database (column doesn't exist yet) even though the code is already in place — **this blocks testing the Demand form's notes field specifically**; everything else in Phase 3 works against the current database.
+3. Once you've reviewed Phase 3, say go-ahead to commit it (`mobile/` only — the new backend seed script from this phase is a separate backend-only commit, see below) and/or start Phase 4.
 
 Commit scoping, effective 2026-12-01: every commit stays within exactly one of `backend/`, `frontend/`, `mobile/`, or `docs/` — never mixed. No root-level `package.json`/workspace/lock file is added or changed.
 
@@ -70,7 +69,7 @@ Commit scoping, effective 2026-12-01: every commit stays within exactly one of `
 | 0 | Read-only exploration and written plan. No code. | DONE — approved |
 | 1 | Backend: `contractor` role, site assignment, party link, Work Done / Demand / GRN requests, approve, modify, reject | DONE — awaiting review |
 | 2 | Expo app scaffold in `mobile/`: login, role-based navigation, API client | DONE — awaiting review |
-| 3 | Contractor screens: three forms with photos, my requests with status, resubmit | NOT STARTED |
+| 3 | Contractor screens: three forms with photos, my requests with status, resubmit | DONE — awaiting review |
 | 4 | Supervisor screens: pending list, inspection notes and photos, approve / modify / reject | NOT STARTED |
 | 5 | Web (admin/accountant): create contractor, assign sites to supervisors and contractors, list requests — added 2026-12-01 | NOT STARTED |
 | 6 | Auto-generated contractor bill on approved work, balance and payments through the existing vendor ledger, web screens for contractors | NOT STARTED |
@@ -255,3 +254,40 @@ Before building the Phase 3 mobile screens, checked the Phase 1 endpoints agains
 - Tests: `demand-requests.service.spec.ts` and `goods-receipts.service.spec.ts` (both new) — creator-only edit, pending-only edit/cancel, rejected-only resubmit clearing review fields, line-item replacement, and (GRN only) the demand-link re-validation on update.
 
 **Not done, by design:** the migration is staged but not deployed anywhere (see "Next step" above); nothing in this addendum touches `WorkDoneRequest`, `bills`, `vendors`, or any existing endpoint.
+
+### Phase 3 — DONE (2026-12-02), awaiting review
+
+Contractor screens built in `mobile/`. `npx tsc --noEmit`, `npx expo lint` (0 errors, 0 warnings), `npx expo-doctor` (20/20) all pass.
+
+**Dependency added:** `expo-image-picker` (via `npx expo install`), plus its config plugin entry in `app.json` (camera/photo-library permission strings; microphone permission explicitly disabled since this app never records audio).
+
+**Route structure change (new ground vs. Phase 2):** Phase 2's `(contractor)/_layout.tsx` was a bare `<Tabs>` with no way to push a non-tab screen (a request's detail/edit view) on top of it — React Navigation's bottom-tabs navigator switches tabs, it doesn't push screens. Restructured to the standard Expo Router "tabs + detail" pattern: `(contractor)/_layout.tsx` is now a `Stack` containing a nested `(tabs)` group (the moved Phase 2 tab files, unchanged in behavior) plus a sibling `request/[type]/[id]` screen. Caught one routing mistake before it shipped: Expo Router drops parenthesized group segments from the actual URL, so navigating to `/(contractor)/(tabs)/my-requests` would have 404'd — the working href is `/my-requests` (and `/request/${type}/${id}` for the detail screen). Verified with `tsc --noEmit` against `typedRoutes`.
+
+**New files:**
+- `mobile/src/types/requests.ts` — shared types for `WorkDoneRequest`, `DemandRequest`, `GoodsReceipt`, line items, matching the backend's `INCLUDE` shapes.
+- `mobile/src/api/` — `workDoneRequestsApi.ts`, `demandRequestsApi.ts`, `goodsReceiptsApi.ts` (list/get/create/update/cancel/resubmit, RTK Query tags for cache invalidation), `siteAssignmentsApi.ts` (`GET /site-assignments/me`), `uploadsApi.ts` (presigned URL), `vendorsApi.ts` (`GET /vendors/active`, open to any authenticated role — used for the Demand form's optional vendor).
+- `mobile/src/hooks/use-photo-upload.ts` — camera/gallery pick (`expo-image-picker`) → presigned URL → direct PUT to R2, mirroring `frontend/components/receipt-upload.tsx`'s web flow exactly (same presign-then-PUT-with-matching-Content-Type pattern); returns per-photo upload state so a form can block submit while any photo is still uploading. `mobile/src/hooks/use-site-options.ts` — wraps `siteAssignmentsApi` for the site pickers.
+- `mobile/src/components/` — `button.tsx`, `text-field.tsx`, `status-chip.tsx`, `select-field.tsx` (generic single-select backed by a Modal + FlatList, used for site/vendor/demand-link pickers), `photo-picker.tsx`, `line-items-editor.tsx` (dynamic add/remove rows for Demand/GRN), and `forms/work-done-request-form.tsx` / `forms/demand-request-form.tsx` / `forms/grn-form.tsx` — each shared between the "create" tab screen and the "edit/resubmit" detail screen via a `mode` prop (site is shown read-only and can't be changed in edit/resubmit, matching the backend: none of the Update DTOs accept `siteId`).
+- `mobile/src/app/(contractor)/(tabs)/index.tsx|demand.tsx|grn.tsx` — each now the real create form for its type (previously Phase 2 placeholders), resets after a successful submit.
+- `mobile/src/app/(contractor)/(tabs)/my-requests.tsx` — combines all three request types into one list, type filter chips (All/Work Done/Demand/GRN), `StatusChip` per row, rejection reason shown inline, and for Work Done a note listing which fields the supervisor changed (from the `changes` audit trail) when present.
+- `mobile/src/app/(contractor)/request/[type]/[id].tsx` — detail view for one request of any of the three types: read-only summary (site, fields, photos, rejection reason; for Work Done, submitted-vs-approved values with a strikethrough/arrow diff when the supervisor modified something, plus inspection notes/photos once approved); **Edit** + **Cancel** buttons while `pending`; **Resubmit** while `rejected` (reusing the same form component in `edit`/`resubmit` mode). Cancel asks for confirmation first.
+- `mobile/src/lib/validation.ts` — a single `isPositiveDecimal` check shared by all three forms' client-side validation (the backend's `@IsDecimal` is the real source of truth; this just catches obvious mistakes before a round trip).
+
+**Changed:** `mobile/src/app/(contractor)/(tabs)/_layout.tsx` — `screenOptions.headerRight` now renders `LogoutButton` on every tab (previously logout lived inside the Phase 2 `PlaceholderScreen`, which no longer exists now that real screens replaced the placeholders).
+
+**Backend seed script (separate backend-only commit, not part of the mobile commit):** `backend/prisma/seed-test-contractor-supervisor.ts` — one-time, manually-run, idempotent, same pattern as `backfill-supervisor-sites.ts`. Creates one TEST contractor assigned to the first two existing sites, and a second TEST supervisor assigned to only the first of those two sites — so testing can exercise both the shared-site case and the site-scoping denial case. **Already run against the staging/local-dev database** (confirmed 2026-12-02): created `test.contractor@siteledger.test` (sites "143/23", "143/232") and `test.supervisor2@siteledger.test` (site "143/23" only), both password `TestPass123!`. A second run confirmed idempotency (both skipped, nothing duplicated). The script prints cleanup SQL at the end for removing this TEST data later.
+
+**How to test each form on your phone:**
+1. `cd mobile && npm install` (picks up `expo-image-picker`), copy `.env.example` to `.env.local` and set `EXPO_PUBLIC_API_URL` per its comments (physical device needs your machine's LAN IP, not `10.0.2.2`).
+2. Make sure the backend is running locally (`cd backend && npm run start:dev`) against the staging/local-dev database — the TEST accounts above already exist there.
+3. `npx expo start`, scan the QR code with Expo Go on your Android phone (or run an emulator).
+4. Log in as `test.contractor@siteledger.test` / `TestPass123!`.
+5. **Work Done tab:** pick site "143/23", fill description/quantity/unit/rate/amount, attach a photo from the camera and one from the gallery, submit. Confirm it appears under **My Requests** as PENDING.
+6. **Demand tab:** pick a site, add two line items, optionally pick a vendor, submit. (Leave Notes empty for now — see the open item above about the unapplied migration; filling it in will fail until that migration is applied.)
+7. **GRN tab:** pick the same site as an approved Demand (none will be approved yet at this point — that needs Phase 4 / a supervisor action — so the "Link to an approved Demand" picker will correctly show "No Demand linked" as the only option until then), add line items, attach a photo, submit.
+8. **My Requests tab:** confirm all three show up, filter by type, tap one to open its detail screen.
+9. On a PENDING request's detail screen: tap **Edit**, change a field, save — confirm the list reflects it. Tap **Cancel request**, confirm the confirmation dialog, confirm status becomes CANCELLED.
+10. **Site-scoping check:** submit a Work Done Request on site "143/232" (the contractor's second site) as the contractor. There's no supervisor UI yet (that's Phase 4), but you can confirm scoping at the API level: log in as `test.supervisor2@siteledger.test` and call `GET /work-done-requests` — it must include the "143/23" request and must NOT include the "143/232" one.
+11. **Resubmit:** rejecting a request also needs Phase 4 (supervisor actions) or a direct API call (`POST /work-done-requests/:id/reject` as an admin/accountant) — once something is REJECTED, open its detail screen and confirm **Resubmit** is offered and puts it back to PENDING.
+
+**Not done, by design:** Phase 4 (supervisor approve/modify/reject screens) — so nothing in this phase can be approved or rejected from the app itself yet; offline support (Phase 7).
