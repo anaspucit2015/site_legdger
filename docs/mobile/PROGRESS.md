@@ -5,12 +5,13 @@
 
 ## Next step
 
-Phases 1 and 2 are committed. Phase 3 (contractor screens: Work Done / Demand / GRN forms, My Requests list, edit/cancel/resubmit) is **built and checked (tsc, lint, expo-doctor all clean) — awaiting your review before committing.** See the Phase 3 log entry below for the file list, the route-structure decision, and exactly how to test each form on your phone.
+Phases 1, 2, and 3 (contractor screens: Work Done / Demand / GRN forms, My Requests list, edit/cancel/resubmit) are all **committed** to `feature/mobile`. The Phase 3 backend addendum's migration (`DemandRequest.notes`) was **applied by you 2026-12-02** after taking a Neon backup branch — confirmed via `npx prisma migrate status`: all 18 migrations applied, schema up to date. The Demand form's Notes field is now fully testable end-to-end; nothing in Phase 3 is blocked anymore. **Not pushed, not deployed.**
 
 Open items still outstanding:
 1. `ContractorBill`'s starting status for Phase 6 — needs your confirmation with the client (does not block Phase 3/4, only Phase 6).
-2. **Apply the staged migration**: take a Neon backup branch, then run `cd backend && npx prisma migrate deploy` to add `DemandRequest.notes`. Until this runs, saving notes on a Demand Request will fail at the database (column doesn't exist yet) even though the code is already in place — **this blocks testing the Demand form's notes field specifically**; everything else in Phase 3 works against the current database.
-3. Once you've reviewed Phase 3, say go-ahead to commit it (`mobile/` only — the new backend seed script from this phase is a separate backend-only commit, see below) and/or start Phase 4.
+2. Phase 3 is awaiting your hands-on review/testing (see the testing walkthrough in the Phase 3 log entry below) before starting Phase 4 (supervisor screens: pending list, inspection notes/photos, approve/modify/reject).
+
+Note: `feature/mobile` also has `main` merged into it (2026-12-02, via `git pull origin main`), which brought in a new root `CLAUDE.md` (working rules for Claude Code) — unrelated to the mobile work, nothing to act on here.
 
 Commit scoping, effective 2026-12-01: every commit stays within exactly one of `backend/`, `frontend/`, `mobile/`, or `docs/` — never mixed. No root-level `package.json`/workspace/lock file is added or changed.
 
@@ -244,7 +245,7 @@ Before building the Phase 3 mobile screens, checked the Phase 1 endpoints agains
 
 **Gap 2 — `DemandRequest` had no `notes` field.** Not in the schema, DTO, or service (only `GoodsReceipt` had `notes`), but the confirmed Demand Request flow needs it.
 - Schema: `notes String?` added to `DemandRequest` (additive, nullable, no other change).
-- **Migration staged, NOT applied**: `backend/prisma/migrations/20261202120000_demand_request_notes/migration.sql` — one line, `ALTER TABLE "DemandRequest" ADD COLUMN "notes" TEXT;`, generated via `prisma migrate diff --from-url ... --to-schema-datamodel` (read-only against the DB) and hand-placed, same non-interactive-terminal workaround as Phase 1. **Waiting on you**: staging and local dev are the same Neon database, so you're taking a backup branch first; once that's done, run `cd backend && npx prisma migrate deploy` to apply it. `npx prisma generate` was run (safe, schema-only, no DB write) so the Prisma Client and `npm run build`/tests already see the new field in types — only the live database column is still missing.
+- **Migration applied 2026-12-02**: `backend/prisma/migrations/20261202120000_demand_request_notes/migration.sql` — one line, `ALTER TABLE "DemandRequest" ADD COLUMN "notes" TEXT;`, generated via `prisma migrate diff --from-url ... --to-schema-datamodel` (read-only against the DB) and hand-placed, same non-interactive-terminal workaround as Phase 1. You took a Neon backup branch first (staging and local dev are the same database), then ran `npx prisma migrate deploy` yourself — confirmed applied via `npx prisma migrate status` (18/18 migrations, schema up to date).
 - `CreateDemandRequestDto.notes?` added; `DemandRequestsService.create` writes `notes: dto.notes ?? null`.
 
 **Gap 3 — no edit/cancel/resubmit for Demand Request or Goods Receipt.** Only `WorkDoneRequestsController` had `PATCH` / `POST :id/cancel` / `POST :id/resubmit`; Demand Request and Goods Receipt only had create/list/view/approve/reject.
@@ -253,7 +254,7 @@ Before building the Phase 3 mobile screens, checked the Phase 1 endpoints agains
 - Both services: `update`/`cancel` only for the creator while `status === 'pending'` (`getOwnPending` helper, same shape as `WorkDoneRequestsService`'s); `resubmit` only for the creator while `status === 'rejected'`, resets `status` to `pending` and clears `reviewedById`/`reviewedAt`/`rejectionReason`. A line-item replace (`lineItems` provided) runs inside `$transaction`: delete the existing line items, then nested-create the new ones alongside the field update. `GoodsReceiptsService` additionally re-validates a changed `demandRequestId` through the same rule as `create` (must be `approved`, same site) — factored into a shared private `assertValidDemandLink`.
 - Tests: `demand-requests.service.spec.ts` and `goods-receipts.service.spec.ts` (both new) — creator-only edit, pending-only edit/cancel, rejected-only resubmit clearing review fields, line-item replacement, and (GRN only) the demand-link re-validation on update.
 
-**Not done, by design:** the migration is staged but not deployed anywhere (see "Next step" above); nothing in this addendum touches `WorkDoneRequest`, `bills`, `vendors`, or any existing endpoint.
+**Not done, by design:** nothing in this addendum touches `WorkDoneRequest`, `bills`, `vendors`, or any existing endpoint.
 
 ### Phase 3 — DONE (2026-12-02), awaiting review
 
@@ -283,7 +284,7 @@ Contractor screens built in `mobile/`. `npx tsc --noEmit`, `npx expo lint` (0 er
 3. `npx expo start`, scan the QR code with Expo Go on your Android phone (or run an emulator).
 4. Log in as `test.contractor@siteledger.test` / `TestPass123!`.
 5. **Work Done tab:** pick site "143/23", fill description/quantity/unit/rate/amount, attach a photo from the camera and one from the gallery, submit. Confirm it appears under **My Requests** as PENDING.
-6. **Demand tab:** pick a site, add two line items, optionally pick a vendor, submit. (Leave Notes empty for now — see the open item above about the unapplied migration; filling it in will fail until that migration is applied.)
+6. **Demand tab:** pick a site, add two line items, optionally pick a vendor, fill in Notes, submit.
 7. **GRN tab:** pick the same site as an approved Demand (none will be approved yet at this point — that needs Phase 4 / a supervisor action — so the "Link to an approved Demand" picker will correctly show "No Demand linked" as the only option until then), add line items, attach a photo, submit.
 8. **My Requests tab:** confirm all three show up, filter by type, tap one to open its detail screen.
 9. On a PENDING request's detail screen: tap **Edit**, change a field, save — confirm the list reflects it. Tap **Cancel request**, confirm the confirmation dialog, confirm status becomes CANCELLED.
