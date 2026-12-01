@@ -5,11 +5,12 @@
 
 ## Next step
 
-Phases 1, 2, and 3 (contractor screens: Work Done / Demand / GRN forms, My Requests list, edit/cancel/resubmit) are all **committed** to `feature/mobile`. The Phase 3 backend addendum's migration (`DemandRequest.notes`) was **applied by you 2026-12-02** after taking a Neon backup branch — confirmed via `npx prisma migrate status`: all 18 migrations applied, schema up to date. The Demand form's Notes field is now fully testable end-to-end; nothing in Phase 3 is blocked anymore. **Not pushed, not deployed.**
+Phases 1, 2, and 3 (contractor screens: Work Done / Demand / GRN forms, My Requests list, edit/cancel/resubmit) are all **committed** to `feature/mobile`, migration applied, hands-on tested by you on a device. While testing, you also flagged the mobile app's colors not matching the web app and the bottom tab bar having no icons — fixed and committed (`c938d1c`): a `Brand` constants object in `mobile/src/constants/theme.ts` now mirrors `frontend/app/globals.css`'s palette exactly, and both tab bars (contractor and supervisor) have `@expo/vector-icons` icons with brand-colored tints. **Not pushed, not deployed.**
 
-Open items still outstanding:
-1. `ContractorBill`'s starting status for Phase 6 — needs your confirmation with the client (does not block Phase 3/4, only Phase 6).
-2. Phase 3 is awaiting your hands-on review/testing (see the testing walkthrough in the Phase 3 log entry below) before starting Phase 4 (supervisor screens: pending list, inspection notes/photos, approve/modify/reject).
+**Start here next session: Phase 4** (supervisor screens) — pending list filtered by site and type, detail view with the contractor's submitted values and photos, inspection notes + photos, Approve / Modify-and-approve / Reject (reason required), using the Phase 1 endpoints (`/work-done-requests/:id/approve`, `/modify-approve`, `/reject`, and the equivalent approve/reject on Demand Request and GRN — no modify on those two, per the confirmed flow). The supervisor currently has only the Phase 2 placeholder ("Pending" tab, no list, no actions).
+
+Open item, not blocking Phase 4:
+1. `ContractorBill`'s starting status for Phase 6 — still needs your confirmation with the client.
 
 Note: `feature/mobile` also has `main` merged into it (2026-12-02, via `git pull origin main`), which brought in a new root `CLAUDE.md` (working rules for Claude Code) — unrelated to the mobile work, nothing to act on here.
 
@@ -292,3 +293,12 @@ Contractor screens built in `mobile/`. `npx tsc --noEmit`, `npx expo lint` (0 er
 11. **Resubmit:** rejecting a request also needs Phase 4 (supervisor actions) or a direct API call (`POST /work-done-requests/:id/reject` as an admin/accountant) — once something is REJECTED, open its detail screen and confirm **Resubmit** is offered and puts it back to PENDING.
 
 **Not done, by design:** Phase 4 (supervisor approve/modify/reject screens) — so nothing in this phase can be approved or rejected from the app itself yet; offline support (Phase 7).
+
+### Phase 3 UI fix — DONE (2026-12-02), committed
+
+You hands-on tested Phase 3 on a device (Expo Go, after getting the Android emulator's `ANDROID_HOME`/`PATH` sorted) and flagged two things: the app's colors didn't match the web app, and the bottom tab bar had no icons. Both were scaffold gaps, not new requests — Phase 2/3 used generic Expo-template colors and never set `tabBarIcon`.
+
+- Added `Brand` to `mobile/src/constants/theme.ts` — the exact hex values from `frontend/app/globals.css` (`navy #1B3A5C`, `amber #E8A33D`, `green #2F9E6E`, `rust #C4522E`, `paper #F6F5F1`, text-primary/secondary/muted, border). Replaced every hardcoded color across all Phase 2/3 screens and components (login, unsupported-role, logout button, placeholder screen, all Phase 3 forms/components/detail screen/list) — swept afterwards with a grep for the old placeholder hex values to confirm none were missed.
+- Added `@expo/vector-icons` (Ionicons), `tabBarIcon` + brand-colored active/inactive tints on both the contractor tabs (hammer/cart/cube/list) and the supervisor tab (clock).
+- **Not touched:** the splash screen and Android adaptive icon still use the original template's background color and a generic Expo logo graphic — changing just the background color without a real SiteLedger logo asset risked looking more broken, not less. Needs an actual icon/logo file from you whenever you have one.
+- `tsc`, `lint`, `expo-doctor` all clean after the change. Committed as `c938d1c` (`mobile/` only).
