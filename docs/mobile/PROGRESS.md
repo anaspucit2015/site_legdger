@@ -5,9 +5,13 @@
 
 ## Next step
 
-Phase 1 (backend) and Phase 2 (Expo scaffold) are both built and passing checks. **Stopped for your review — nothing committed, nothing deployed.** See the Phase 1 and Phase 2 log entries below for file lists, check results, and open items before Phase 3 (contractor forms) starts.
+Phase 1 (backend) and Phase 2 (Expo scaffold) are built, checked, and **committed** to `feature/mobile` as 5 separate scoped commits (`3640635`, `9cacb39`, `e0c2f05`, `9672e6b`, `e0a1cfd`) — backend schema/migration, backend modules+tests, docs, the mobile app, docs again. **Not pushed, not deployed.**
 
-Commit scoping, effective now (per your 2026-12-01 instruction): every commit stays within exactly one of `backend/`, `frontend/`, `mobile/`, or `docs/` — never mixed. No root-level `package.json`/workspace/lock file is added or changed.
+Before starting Phase 3 (contractor forms), two things are still open — see the Phase 1 log entry for detail:
+1. `ContractorBill`'s starting status for Phase 6 — needs your confirmation with the client (does not block Phase 3/4, only Phase 6).
+2. The supervisor site-assignment backfill script (`backend/prisma/backfill-supervisor-sites.ts`) exists but has not been run anywhere yet, including local dev — run it before relying on site-scoped endpoints with real supervisor accounts.
+
+Commit scoping, effective 2026-12-01: every commit stays within exactly one of `backend/`, `frontend/`, `mobile/`, or `docs/` — never mixed. No root-level `package.json`/workspace/lock file is added or changed.
 
 ## Decision (finalized 2026-11-30) — Option B, fully separate Contractor flow
 
