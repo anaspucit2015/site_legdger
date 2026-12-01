@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { SiteAccessService } from '../common/site-access/site-access.service';
-import { CreateDemandRequestDto, RejectDemandRequestDto } from './demand-requests.dto';
+import { CreateDemandRequestDto, RejectDemandRequestDto, UpdateDemandRequestDto } from './demand-requests.dto';
 
 interface AuthUser {
   id: string;
@@ -36,6 +36,7 @@ export class DemandRequestsService {
         siteId: dto.siteId,
         createdById: user.id,
         vendorId: dto.vendorId ?? null,
+        notes: dto.notes ?? null,
         lineItems: {
           create: dto.lineItems.map((li) => ({ item: li.item, quantity: li.quantity, unit: li.unit })),
         },
@@ -90,6 +91,66 @@ export class DemandRequestsService {
       return;
     }
     throw new ForbiddenException('Not allowed');
+  }
+
+  // ─── Contractor: edit / cancel while pending, resubmit after rejected ────
+
+  async update(id: string, dto: UpdateDemandRequestDto, user: AuthUser) {
+    await this.getOwnPending(id, user);
+    return this.replaceAndUpdate(id, dto);
+  }
+
+  async cancel(id: string, user: AuthUser) {
+    await this.getOwnPending(id, user);
+    return this.prisma.demandRequest.update({
+      where: { id },
+      data: { status: 'cancelled' },
+      include: INCLUDE,
+    });
+  }
+
+  async resubmit(id: string, dto: UpdateDemandRequestDto, user: AuthUser) {
+    const request = await this.prisma.demandRequest.findUnique({ where: { id } });
+    if (!request) throw new NotFoundException('Demand Request not found');
+    if (request.createdById !== user.id) throw new ForbiddenException('Not your request');
+    if (request.status !== 'rejected') throw new BadRequestException('Only a rejected request can be resubmitted');
+
+    return this.replaceAndUpdate(id, dto, {
+      status: 'pending',
+      reviewedById: null,
+      reviewedAt: null,
+      rejectionReason: null,
+    });
+  }
+
+  private async getOwnPending(id: string, user: AuthUser) {
+    const request = await this.prisma.demandRequest.findUnique({ where: { id } });
+    if (!request) throw new NotFoundException('Demand Request not found');
+    if (request.createdById !== user.id) throw new ForbiddenException('Not your request');
+    if (request.status !== 'pending') {
+      throw new BadRequestException('Only a pending request can be edited or cancelled');
+    }
+    return request;
+  }
+
+  private async replaceAndUpdate(id: string, dto: UpdateDemandRequestDto, extra: Record<string, unknown> = {}) {
+    return this.prisma.$transaction(async (tx) => {
+      if (dto.lineItems) {
+        await tx.demandLineItem.deleteMany({ where: { demandRequestId: id } });
+      }
+      return tx.demandRequest.update({
+        where: { id },
+        data: {
+          ...(dto.vendorId !== undefined && { vendorId: dto.vendorId }),
+          ...(dto.notes !== undefined && { notes: dto.notes }),
+          ...(dto.lineItems && {
+            lineItems: { create: dto.lineItems.map((li) => ({ item: li.item, quantity: li.quantity, unit: li.unit })) },
+          }),
+          ...extra,
+        },
+        include: INCLUDE,
+      });
+    });
   }
 
   // ─── Supervisor / Accountant / Admin: approve, reject (no modify) ───────

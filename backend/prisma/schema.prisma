@@ -369,6 +369,7 @@ model DemandRequest {
   siteId      String
   createdById String
   vendorId    String?
+  notes       String?
 
   status          RequestStatus @default(pending)
   reviewedById    String?

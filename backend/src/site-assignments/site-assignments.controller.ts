@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { SiteAssignmentsService } from './site-assignments.service';
 import { CreateUserSiteDto } from './site-assignments.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
@@ -12,6 +12,15 @@ import { Roles } from '../common/decorators/roles.decorator';
 @Controller('site-assignments')
 export class SiteAssignmentsController {
   constructor(private siteAssignmentsService: SiteAssignmentsService) {}
+
+  // Self-service: the caller's OWN assigned sites, read from the JWT only —
+  // never accepts a userId, so a contractor/supervisor can never read another
+  // user's assignments. Overrides the class-level admin/accountant guard.
+  @Roles('contractor', 'site_supervisor')
+  @Get('me')
+  findMine(@Req() req: any) {
+    return this.siteAssignmentsService.findMine(req.user.id);
+  }
 
   @Post()
   create(@Body() dto: CreateUserSiteDto) {

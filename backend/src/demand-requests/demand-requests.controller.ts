@@ -1,6 +1,6 @@
-import { Body, Controller, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { DemandRequestsService } from './demand-requests.service';
-import { CreateDemandRequestDto, RejectDemandRequestDto } from './demand-requests.dto';
+import { CreateDemandRequestDto, RejectDemandRequestDto, UpdateDemandRequestDto } from './demand-requests.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -26,6 +26,24 @@ export class DemandRequestsController {
   @Get(':id')
   findOne(@Param('id') id: string, @Req() req: any) {
     return this.service.findOne(id, req.user);
+  }
+
+  @Roles('contractor')
+  @Patch(':id')
+  update(@Param('id') id: string, @Body() dto: UpdateDemandRequestDto, @Req() req: any) {
+    return this.service.update(id, dto, req.user);
+  }
+
+  @Roles('contractor')
+  @Post(':id/cancel')
+  cancel(@Param('id') id: string, @Req() req: any) {
+    return this.service.cancel(id, req.user);
+  }
+
+  @Roles('contractor')
+  @Post(':id/resubmit')
+  resubmit(@Param('id') id: string, @Body() dto: UpdateDemandRequestDto, @Req() req: any) {
+    return this.service.resubmit(id, dto, req.user);
   }
 
   @Roles('site_supervisor', 'accountant', 'admin')

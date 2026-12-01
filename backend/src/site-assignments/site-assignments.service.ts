@@ -36,6 +36,16 @@ export class SiteAssignmentsService {
     return { deleted: true };
   }
 
+  // Self-service lookup — always filtered to the given userId, which the
+  // controller sources only from the authenticated caller's own JWT.
+  async findMine(userId: string) {
+    return this.prisma.userSite.findMany({
+      where: { userId },
+      include: { site: { select: { id: true, name: true } } },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
   async findAll(filters: { userId?: string; siteId?: string }) {
     return this.prisma.userSite.findMany({
       where: {

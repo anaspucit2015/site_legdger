@@ -1,6 +1,6 @@
-import { Body, Controller, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { GoodsReceiptsService } from './goods-receipts.service';
-import { CreateGoodsReceiptDto, RejectGoodsReceiptDto } from './goods-receipts.dto';
+import { CreateGoodsReceiptDto, RejectGoodsReceiptDto, UpdateGoodsReceiptDto } from './goods-receipts.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -26,6 +26,24 @@ export class GoodsReceiptsController {
   @Get(':id')
   findOne(@Param('id') id: string, @Req() req: any) {
     return this.service.findOne(id, req.user);
+  }
+
+  @Roles('contractor')
+  @Patch(':id')
+  update(@Param('id') id: string, @Body() dto: UpdateGoodsReceiptDto, @Req() req: any) {
+    return this.service.update(id, dto, req.user);
+  }
+
+  @Roles('contractor')
+  @Post(':id/cancel')
+  cancel(@Param('id') id: string, @Req() req: any) {
+    return this.service.cancel(id, req.user);
+  }
+
+  @Roles('contractor')
+  @Post(':id/resubmit')
+  resubmit(@Param('id') id: string, @Body() dto: UpdateGoodsReceiptDto, @Req() req: any) {
+    return this.service.resubmit(id, dto, req.user);
   }
 
   @Roles('site_supervisor', 'accountant', 'admin')

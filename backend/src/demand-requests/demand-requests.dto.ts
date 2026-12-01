@@ -24,6 +24,26 @@ export class CreateDemandRequestDto {
   @ValidateNested({ each: true })
   @Type(() => DemandLineItemDto)
   lineItems: DemandLineItemDto[];
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
+}
+
+export class UpdateDemandRequestDto {
+  @IsOptional()
+  @IsString()
+  vendorId?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => DemandLineItemDto)
+  lineItems?: DemandLineItemDto[];
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
 }
 
 export class RejectDemandRequestDto {

@@ -35,6 +35,27 @@ export class CreateGoodsReceiptDto {
   notes?: string;
 }
 
+export class UpdateGoodsReceiptDto {
+  @IsOptional()
+  @IsString()
+  demandRequestId?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => GoodsReceiptLineItemDto)
+  lineItems?: GoodsReceiptLineItemDto[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  photoUrls?: string[];
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
+}
+
 export class RejectGoodsReceiptDto {
   @IsString()
   @IsNotEmpty()
