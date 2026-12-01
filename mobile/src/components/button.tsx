@@ -1,4 +1,5 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
+import { Brand } from '@/constants/theme';
 
 type Variant = 'primary' | 'secondary' | 'danger';
 
@@ -29,7 +30,7 @@ export function Button({
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={variant === 'secondary' ? '#208AEF' : '#ffffff'} />
+        <ActivityIndicator color={variant === 'secondary' ? Brand.navy : Brand.white} />
       ) : (
         <Text style={[styles.text, variant === 'secondary' && styles.secondaryText]}>{title}</Text>
       )}
@@ -47,12 +48,12 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.8 },
   disabled: { opacity: 0.5 },
-  text: { fontSize: 16, fontWeight: '700', color: '#ffffff' },
-  secondaryText: { color: '#208AEF' },
+  text: { fontSize: 16, fontWeight: '700', color: Brand.white },
+  secondaryText: { color: Brand.navy },
 });
 
 const variantStyles = StyleSheet.create({
-  primary: { backgroundColor: '#208AEF' },
-  secondary: { backgroundColor: '#E6F4FE' },
-  danger: { backgroundColor: '#c0392b' },
+  primary: { backgroundColor: Brand.navy },
+  secondary: { backgroundColor: Brand.paper, borderWidth: 1, borderColor: Brand.border },
+  danger: { backgroundColor: Brand.rust },
 });

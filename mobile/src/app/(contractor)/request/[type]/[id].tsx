@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { StatusChip } from '@/components/status-chip';
 import { Button } from '@/components/button';
+import { Brand } from '@/constants/theme';
 import { WorkDoneRequestForm, type WorkDoneFormValues } from '@/components/forms/work-done-request-form';
 import { DemandRequestForm, type DemandFormValues } from '@/components/forms/demand-request-form';
 import { GrnForm, type GrnFormValues } from '@/components/forms/grn-form';
@@ -382,13 +383,13 @@ const styles = StyleSheet.create({
   container: { padding: 20, gap: 16, paddingBottom: 48 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   field: { gap: 4 },
-  fieldLabel: { fontSize: 13, fontWeight: '600', color: '#8A8F98' },
-  fieldValue: { fontSize: 16, color: '#1C1E21' },
-  dangerText: { color: '#B3261E' },
-  strikethrough: { textDecorationLine: 'line-through', color: '#8A8F98' },
-  approvedValue: { color: '#1D7A3C', fontWeight: '700' },
+  fieldLabel: { fontSize: 13, fontWeight: '600', color: Brand.textMuted },
+  fieldValue: { fontSize: 16, color: Brand.textPrimary },
+  dangerText: { color: Brand.rust },
+  strikethrough: { textDecorationLine: 'line-through', color: Brand.textMuted },
+  approvedValue: { color: Brand.green, fontWeight: '700' },
   photoRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
-  photo: { width: 84, height: 84, borderRadius: 10, backgroundColor: '#eee' },
+  photo: { width: 84, height: 84, borderRadius: 10, backgroundColor: Brand.border },
   actions: { gap: 12, marginTop: 12 },
   cancelEditWrap: { paddingHorizontal: 20, paddingBottom: 40 },
 });

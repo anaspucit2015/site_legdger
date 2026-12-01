@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusChip } from '@/components/status-chip';
+import { Brand } from '@/constants/theme';
 import { useListMyWorkDoneRequestsQuery } from '@/api/workDoneRequestsApi';
 import { useListMyDemandRequestsQuery } from '@/api/demandRequestsApi';
 import { useListMyGoodsReceiptsQuery } from '@/api/goodsReceiptsApi';
@@ -129,18 +130,18 @@ export default function MyRequestsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, backgroundColor: Brand.paper },
   filters: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4, flexWrap: 'wrap' },
-  filterChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: '#F0F0F3' },
-  filterChipActive: { backgroundColor: '#208AEF' },
-  filterText: { fontSize: 13, fontWeight: '600', color: '#5F6368' },
-  filterTextActive: { color: '#ffffff' },
+  filterChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: Brand.white, borderWidth: 1, borderColor: Brand.border },
+  filterChipActive: { backgroundColor: Brand.navy, borderColor: Brand.navy },
+  filterText: { fontSize: 13, fontWeight: '600', color: Brand.textSecondary },
+  filterTextActive: { color: Brand.white },
   list: { padding: 16, paddingTop: 12 },
-  empty: { textAlign: 'center', marginTop: 40, color: '#8A8F98' },
-  card: { backgroundColor: '#ffffff', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#EEEEF0', gap: 6 },
+  empty: { textAlign: 'center', marginTop: 40, color: Brand.textMuted },
+  card: { backgroundColor: Brand.white, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: Brand.border, gap: 6 },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  cardTitle: { flex: 1, fontSize: 15, fontWeight: '700', color: '#1C1E21' },
-  cardSite: { fontSize: 13, color: '#8A8F98' },
-  rejection: { fontSize: 13, color: '#B3261E' },
-  modified: { fontSize: 12, color: '#8A6D00' },
+  cardTitle: { flex: 1, fontSize: 15, fontWeight: '700', color: Brand.textPrimary },
+  cardSite: { fontSize: 13, color: Brand.textMuted },
+  rejection: { fontSize: 13, color: Brand.rust },
+  modified: { fontSize: 12, color: Brand.amber },
 });

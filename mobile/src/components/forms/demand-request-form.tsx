@@ -7,6 +7,7 @@ import { Button } from '@/components/button';
 import { useSiteOptions } from '@/hooks/use-site-options';
 import { useGetActiveVendorsQuery } from '@/api/vendorsApi';
 import { isPositiveDecimal } from '@/lib/validation';
+import { Brand } from '@/constants/theme';
 import type { LineItem } from '@/types/requests';
 
 export interface DemandFormValues {
@@ -101,6 +102,6 @@ export function DemandRequestForm({
 const styles = StyleSheet.create({
   form: { gap: 16, padding: 20, paddingBottom: 40 },
   readonlyField: { gap: 6 },
-  readonlyLabel: { fontSize: 14, fontWeight: '600', color: '#3C4043' },
-  readonlyValue: { fontSize: 16, color: '#1C1E21', paddingVertical: 6 },
+  readonlyLabel: { fontSize: 14, fontWeight: '600', color: Brand.textSecondary },
+  readonlyValue: { fontSize: 16, color: Brand.textPrimary, paddingVertical: 6 },
 });

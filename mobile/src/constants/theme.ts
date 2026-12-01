@@ -7,20 +7,35 @@ import '@/global.css';
 
 import { Platform } from 'react-native';
 
+// Same brand tokens as frontend/app/globals.css — kept in sync by hand since
+// the two apps don't share a build step.
+export const Brand = {
+  navy: '#1B3A5C',
+  amber: '#E8A33D',
+  green: '#2F9E6E',
+  rust: '#C4522E',
+  paper: '#F6F5F1',
+  white: '#FFFFFF',
+  textPrimary: '#1B3A5C',
+  textSecondary: '#5A6A7A',
+  textMuted: '#8C9BAB',
+  border: '#E0DDD6',
+} as const;
+
 export const Colors = {
   light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
+    text: Brand.textPrimary,
+    background: Brand.paper,
+    backgroundElement: Brand.white,
+    backgroundSelected: '#EAE6DC',
+    textSecondary: Brand.textSecondary,
   },
   dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
+    text: '#F3F1EC',
+    background: '#15232F',
+    backgroundElement: '#1E3246',
+    backgroundSelected: '#2A415A',
+    textSecondary: '#9FB0BD',
   },
 } as const;
 

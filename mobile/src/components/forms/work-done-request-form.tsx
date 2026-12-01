@@ -6,6 +6,7 @@ import { PhotoPicker } from '@/components/photo-picker';
 import { Button } from '@/components/button';
 import { useSiteOptions } from '@/hooks/use-site-options';
 import { isPositiveDecimal } from '@/lib/validation';
+import { Brand } from '@/constants/theme';
 
 export interface WorkDoneFormValues {
   siteId: string;
@@ -148,6 +149,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 12 },
   flex1: { flex: 1 },
   readonlyField: { gap: 6 },
-  readonlyLabel: { fontSize: 14, fontWeight: '600', color: '#3C4043' },
-  readonlyValue: { fontSize: 16, color: '#1C1E21', paddingVertical: 6 },
+  readonlyLabel: { fontSize: 14, fontWeight: '600', color: Brand.textSecondary },
+  readonlyValue: { fontSize: 16, color: Brand.textPrimary, paddingVertical: 6 },
 });

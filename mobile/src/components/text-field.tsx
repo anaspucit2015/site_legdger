@@ -1,4 +1,5 @@
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { Brand } from '@/constants/theme';
 
 export function TextField({
   label,
@@ -10,7 +11,7 @@ export function TextField({
       <Text style={styles.label}>{label}</Text>
       <TextInput
         style={[styles.input, error && styles.inputError]}
-        placeholderTextColor="#9AA0A6"
+        placeholderTextColor={Brand.textMuted}
         {...inputProps}
       />
       {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -20,17 +21,17 @@ export function TextField({
 
 const styles = StyleSheet.create({
   container: { gap: 6 },
-  label: { fontSize: 14, fontWeight: '600', color: '#3C4043' },
+  label: { fontSize: 14, fontWeight: '600', color: Brand.textSecondary },
   input: {
     minHeight: 48,
     borderWidth: 1,
-    borderColor: '#D5D8DC',
+    borderColor: Brand.border,
     borderRadius: 10,
     paddingHorizontal: 14,
     fontSize: 16,
-    color: '#1C1E21',
-    backgroundColor: '#ffffff',
+    color: Brand.textPrimary,
+    backgroundColor: Brand.white,
   },
-  inputError: { borderColor: '#c0392b' },
-  error: { fontSize: 12, color: '#c0392b' },
+  inputError: { borderColor: Brand.rust },
+  error: { fontSize: 12, color: Brand.rust },
 });

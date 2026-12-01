@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { usePhotoUpload } from '@/hooks/use-photo-upload';
+import { Brand } from '@/constants/theme';
 
 export function PhotoPicker({
   label,
@@ -69,20 +70,20 @@ export function PhotoPicker({
 
 const styles = StyleSheet.create({
   container: { gap: 8 },
-  label: { fontSize: 14, fontWeight: '600', color: '#3C4043' },
+  label: { fontSize: 14, fontWeight: '600', color: Brand.textSecondary },
   row: { flexGrow: 0 },
   thumbWrap: { marginRight: 10, position: 'relative' },
-  thumb: { width: 84, height: 84, borderRadius: 10, backgroundColor: '#eee' },
+  thumb: { width: 84, height: 84, borderRadius: 10, backgroundColor: Brand.border },
   overlay: {
     position: 'absolute',
     inset: 0,
     borderRadius: 10,
-    backgroundColor: 'rgba(0,0,0,0.35)',
+    backgroundColor: 'rgba(27,58,92,0.45)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  errorOverlay: { backgroundColor: 'rgba(192,57,43,0.6)' },
-  errorText: { color: '#fff', fontWeight: '700', fontSize: 18 },
+  errorOverlay: { backgroundColor: 'rgba(196,82,46,0.7)' },
+  errorText: { color: Brand.white, fontWeight: '700', fontSize: 18 },
   removeBtn: {
     position: 'absolute',
     top: -6,
@@ -90,20 +91,20 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: '#c0392b',
+    backgroundColor: Brand.rust,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  removeText: { color: '#fff', fontSize: 14, lineHeight: 16, fontWeight: '700' },
+  removeText: { color: Brand.white, fontSize: 14, lineHeight: 16, fontWeight: '700' },
   actions: { flexDirection: 'row', gap: 10 },
   actionBtn: {
     flex: 1,
     minHeight: 48,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#208AEF',
+    borderColor: Brand.navy,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  actionText: { color: '#208AEF', fontWeight: '600', fontSize: 14 },
+  actionText: { color: Brand.navy, fontWeight: '600', fontSize: 14 },
 });

@@ -5,6 +5,7 @@ import { useLoginMutation } from '@/api/authApi';
 import { useAppDispatch } from '@/store/hooks';
 import { setCredentials } from '@/store/authSlice';
 import { saveAuth } from '@/auth/secureStore';
+import { Brand } from '@/constants/theme';
 
 export default function LoginScreen() {
   const dispatch = useAppDispatch();
@@ -52,32 +53,34 @@ export default function LoginScreen() {
         onPress={handleSubmit}
         disabled={isLoading || !email || !password}
       >
-        {isLoading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Log in</Text>}
+        {isLoading ? <ActivityIndicator color={Brand.white} /> : <Text style={styles.buttonText}>Log in</Text>}
       </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center', padding: 24, gap: 12 },
-  title: { fontSize: 28, fontWeight: '700', textAlign: 'center' },
-  subtitle: { fontSize: 14, color: '#666', textAlign: 'center', marginBottom: 24 },
+  container: { flex: 1, justifyContent: 'center', padding: 24, gap: 12, backgroundColor: Brand.paper },
+  title: { fontSize: 28, fontWeight: '700', textAlign: 'center', color: Brand.textPrimary },
+  subtitle: { fontSize: 14, color: Brand.textSecondary, textAlign: 'center', marginBottom: 24 },
   input: {
     borderWidth: 1,
-    borderColor: '#ccc',
+    borderColor: Brand.border,
     borderRadius: 8,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 16,
+    color: Brand.textPrimary,
+    backgroundColor: Brand.white,
   },
-  error: { color: '#c0392b', textAlign: 'center' },
+  error: { color: Brand.rust, textAlign: 'center' },
   button: {
-    backgroundColor: '#208AEF',
+    backgroundColor: Brand.navy,
     borderRadius: 8,
     paddingVertical: 14,
     alignItems: 'center',
     marginTop: 8,
   },
   buttonPressed: { opacity: 0.8 },
-  buttonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  buttonText: { color: Brand.white, fontSize: 16, fontWeight: '600' },
 });

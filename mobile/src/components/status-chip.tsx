@@ -1,11 +1,12 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { Brand } from '@/constants/theme';
 import type { RequestStatus } from '@/types/requests';
 
 const CONFIG: Record<RequestStatus, { bg: string; fg: string; label: string }> = {
-  pending: { bg: '#FFF4D6', fg: '#8A6D00', label: 'PENDING' },
-  approved: { bg: '#DEF5E5', fg: '#1D7A3C', label: 'APPROVED' },
-  rejected: { bg: '#FBE2E0', fg: '#B3261E', label: 'REJECTED' },
-  cancelled: { bg: '#E6E8EB', fg: '#5F6368', label: 'CANCELLED' },
+  pending: { bg: '#FBEFDA', fg: Brand.amber, label: 'PENDING' },
+  approved: { bg: '#E1F1E9', fg: Brand.green, label: 'APPROVED' },
+  rejected: { bg: '#F6E1DA', fg: Brand.rust, label: 'REJECTED' },
+  cancelled: { bg: Brand.border, fg: Brand.textSecondary, label: 'CANCELLED' },
 };
 
 export function StatusChip({ status }: { status: RequestStatus }) {

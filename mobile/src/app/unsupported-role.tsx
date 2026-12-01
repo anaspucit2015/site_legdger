@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { useAppSelector } from '@/store/hooks';
 import { LogoutButton } from '@/components/logout-button';
+import { Brand } from '@/constants/theme';
 
 export default function UnsupportedRoleScreen() {
   const user = useAppSelector((state) => state.auth.user);
@@ -18,7 +19,7 @@ export default function UnsupportedRoleScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 16 },
-  title: { fontSize: 18, fontWeight: '700', textAlign: 'center' },
-  subtitle: { fontSize: 14, color: '#666', textAlign: 'center' },
+  container: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 16, backgroundColor: Brand.paper },
+  title: { fontSize: 18, fontWeight: '700', textAlign: 'center', color: Brand.textPrimary },
+  subtitle: { fontSize: 14, color: Brand.textSecondary, textAlign: 'center' },
 });

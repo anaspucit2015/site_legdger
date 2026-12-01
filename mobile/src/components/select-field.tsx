@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Brand } from '@/constants/theme';
 
 export interface SelectOption<T extends string> {
   value: T;
@@ -74,29 +75,29 @@ export function SelectField<T extends string>({
 
 const styles = StyleSheet.create({
   container: { gap: 6 },
-  label: { fontSize: 14, fontWeight: '600', color: '#3C4043' },
+  label: { fontSize: 14, fontWeight: '600', color: Brand.textSecondary },
   field: {
     minHeight: 48,
     borderWidth: 1,
-    borderColor: '#D5D8DC',
+    borderColor: Brand.border,
     borderRadius: 10,
     paddingHorizontal: 14,
     justifyContent: 'center',
-    backgroundColor: '#ffffff',
+    backgroundColor: Brand.white,
   },
-  fieldError: { borderColor: '#c0392b' },
+  fieldError: { borderColor: Brand.rust },
   fieldDisabled: { opacity: 0.5 },
-  valueText: { fontSize: 16, color: '#1C1E21' },
-  placeholderText: { fontSize: 16, color: '#9AA0A6' },
-  error: { fontSize: 12, color: '#c0392b' },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
-  sheet: { backgroundColor: '#ffffff', borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, gap: 8 },
-  sheetTitle: { fontSize: 16, fontWeight: '700', marginBottom: 8 },
-  separator: { height: 1, backgroundColor: '#EEE' },
+  valueText: { fontSize: 16, color: Brand.textPrimary },
+  placeholderText: { fontSize: 16, color: Brand.textMuted },
+  error: { fontSize: 12, color: Brand.rust },
+  backdrop: { flex: 1, backgroundColor: 'rgba(27,58,92,0.4)' },
+  sheet: { backgroundColor: Brand.white, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, gap: 8 },
+  sheetTitle: { fontSize: 16, fontWeight: '700', color: Brand.textPrimary, marginBottom: 8 },
+  separator: { height: 1, backgroundColor: Brand.border },
   option: { paddingVertical: 14 },
-  optionLabel: { fontSize: 16, color: '#1C1E21' },
-  optionSublabel: { fontSize: 13, color: '#8A8F98', marginTop: 2 },
-  empty: { paddingVertical: 20, textAlign: 'center', color: '#8A8F98' },
+  optionLabel: { fontSize: 16, color: Brand.textPrimary },
+  optionSublabel: { fontSize: 13, color: Brand.textMuted, marginTop: 2 },
+  empty: { paddingVertical: 20, textAlign: 'center', color: Brand.textMuted },
   cancel: { marginTop: 8, paddingVertical: 14, alignItems: 'center' },
-  cancelText: { fontSize: 16, color: '#208AEF', fontWeight: '600' },
+  cancelText: { fontSize: 16, color: Brand.navy, fontWeight: '600' },
 });

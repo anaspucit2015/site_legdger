@@ -2,6 +2,7 @@ import { Pressable, Text, StyleSheet } from 'react-native';
 import { useAppDispatch } from '@/store/hooks';
 import { clearCredentials } from '@/store/authSlice';
 import { clearAuth } from '@/auth/secureStore';
+import { Brand } from '@/constants/theme';
 
 export function LogoutButton() {
   const dispatch = useAppDispatch();
@@ -20,5 +21,5 @@ export function LogoutButton() {
 
 const styles = StyleSheet.create({
   button: { padding: 12, alignItems: 'center' },
-  text: { color: '#c0392b', fontSize: 16, fontWeight: '600' },
+  text: { color: Brand.rust, fontSize: 16, fontWeight: '600' },
 });
