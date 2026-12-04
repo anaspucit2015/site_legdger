@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system/legacy';
 import { useGetPresignedUrlMutation } from '@/api/uploadsApi';
 
 export interface PendingPhoto {
@@ -27,14 +28,18 @@ export function usePhotoUpload(initialUrls: string[] = []) {
 
       try {
         const { presignedUrl, objectUrl } = await getPresignedUrl({ fileName, fileType }).unwrap();
-        const fileResponse = await fetch(localUri);
-        const blob = await fileResponse.blob();
-        const putResponse = await fetch(presignedUrl, {
-          method: 'PUT',
+
+        // Upload straight from disk via the native file-system module rather
+        // than fetch(localUri).blob() — on-device, that fetch has been
+        // observed silently resolving to something other than the photo's
+        // real bytes (no network error, just wrong content), corrupting the
+        // upload without ever tripping the error path below.
+        const result = await FileSystem.uploadAsync(presignedUrl, localUri, {
+          httpMethod: 'PUT',
+          uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
           headers: { 'Content-Type': fileType },
-          body: blob,
         });
-        if (!putResponse.ok) throw new Error('Upload failed');
+        if (result.status < 200 || result.status >= 300) throw new Error('Upload failed');
 
         setPhotos((prev) =>
           prev.map((p) => (p.localUri === localUri ? { ...p, objectUrl, uploading: false } : p)),

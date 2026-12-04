@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 import { TextField } from '@/components/text-field';
 import { SelectField } from '@/components/select-field';
 import { LineItemsEditor } from '@/components/line-items-editor';
@@ -51,6 +51,30 @@ export function GrnForm({
     label: `Demand #${d.id.slice(-6)}`,
     sublabel: d.lineItems.map((li) => li.item).join(', '),
   }));
+  const linkedDemand = (approvedDemands ?? []).find((d) => d.id === demandRequestId);
+
+  function applyDemandLineItems(id: string) {
+    const demand = (approvedDemands ?? []).find((d) => d.id === id);
+    if (!demand) return;
+    setLineItems(demand.lineItems.map((li) => ({ item: li.item, quantity: li.quantity, unit: li.unit })));
+  }
+
+  function handleSelectDemand(id: string) {
+    const hasEnteredItems = lineItems.some((li) => li.item.trim() || li.quantity.trim());
+    if (!hasEnteredItems) {
+      setDemandRequestId(id);
+      applyDemandLineItems(id);
+      return;
+    }
+    Alert.alert(
+      'Replace item lines?',
+      "This Demand has its own item list. Use it to replace what you've entered, so you can just confirm quantities received?",
+      [
+        { text: 'Keep mine', style: 'cancel', onPress: () => setDemandRequestId(id) },
+        { text: 'Use Demand items', onPress: () => { setDemandRequestId(id); applyDemandLineItems(id); } },
+      ],
+    );
+  }
 
   function validate(): boolean {
     const next: Record<string, string> = {};
@@ -102,9 +126,14 @@ export function GrnForm({
         placeholder={!effectiveSiteId ? 'Choose a site first' : demandsLoading ? 'Loading…' : 'No Demand linked'}
         value={demandRequestId || null}
         options={demandOptions}
-        onSelect={setDemandRequestId}
+        onSelect={handleSelectDemand}
         disabled={!effectiveSiteId || demandsLoading}
       />
+      {linkedDemand && (
+        <Text style={styles.hint}>
+          Lines below are pre-filled from this Demand — adjust quantities to match what was actually received.
+        </Text>
+      )}
 
       <LineItemsEditor items={lineItems} onChange={setLineItems} errors={errors.lineItems} />
 
@@ -132,4 +161,5 @@ const styles = StyleSheet.create({
   readonlyField: { gap: 6 },
   readonlyLabel: { fontSize: 14, fontWeight: '600', color: Brand.textSecondary },
   readonlyValue: { fontSize: 16, color: Brand.textPrimary, paddingVertical: 6 },
+  hint: { fontSize: 13, color: Brand.textSecondary, marginTop: -8 },
 });

@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { StatusChip } from '@/components/status-chip';
 import { Button } from '@/components/button';
 import { Brand } from '@/constants/theme';
+import { PhotoGallery } from '@/components/photo-gallery';
 import { WorkDoneRequestForm, type WorkDoneFormValues } from '@/components/forms/work-done-request-form';
 import { DemandRequestForm, type DemandFormValues } from '@/components/forms/demand-request-form';
 import { GrnForm, type GrnFormValues } from '@/components/forms/grn-form';
@@ -105,14 +106,14 @@ function WorkDoneDetail({ id }: { id: string }) {
       <DiffField label="Quantity" original={data.quantity} approved={data.approvedQuantity} unit={data.unit} changed={changedFields.has('quantity')} />
       <DiffField label="Rate" original={data.rate} approved={data.approvedRate} changed={changedFields.has('rate')} />
       <DiffField label="Amount" original={data.amount} approved={data.approvedAmount} changed={changedFields.has('amount')} />
-      <Photos label="Your photos" urls={data.photoUrls} />
+      <PhotoGallery label="Your photos" urls={data.photoUrls} />
 
       {data.status === 'rejected' && data.rejectionReason && <Field label="Rejection reason" value={data.rejectionReason} danger />}
 
       {data.status === 'approved' && (
         <>
           {data.inspectionNotes && <Field label="Inspection notes" value={data.inspectionNotes} />}
-          <Photos label="Inspection photos" urls={data.inspectionPhotoUrls} />
+          <PhotoGallery label="Inspection photos" urls={data.inspectionPhotoUrls} />
           {data.selfApproved && <Field label="Note" value="This request was created and approved by the same supervisor (on-behalf-of a contractor)." />}
         </>
       )}
@@ -149,33 +150,35 @@ function DemandDetail({ id }: { id: string }) {
 
   if (mode === 'edit' || mode === 'resubmit') {
     return (
-      <ScrollView keyboardShouldPersistTaps="handled">
-        <DemandRequestForm
-          mode={mode}
-          initial={{
-            siteId: data.siteId,
-            siteName: data.site.name,
-            vendorId: data.vendorId ?? undefined,
-            lineItems: data.lineItems.map((li) => ({ item: li.item, quantity: li.quantity, unit: li.unit })),
-            notes: data.notes ?? undefined,
-          }}
-          submitting={mode === 'edit' ? saving : resubmitting}
-          submitLabel={mode === 'edit' ? 'Save changes' : 'Resubmit'}
-          onSubmit={async (values: DemandFormValues) => {
-            try {
-              const body = { vendorId: values.vendorId, lineItems: values.lineItems, notes: values.notes };
-              if (mode === 'edit') await update({ id, body }).unwrap();
-              else await resubmit({ id, body }).unwrap();
-              setMode('view');
-            } catch {
-              Alert.alert('Could not save', 'Please check your connection and try again.');
-            }
-          }}
-        />
-        <View style={styles.cancelEditWrap}>
-          <Button title="Cancel editing" variant="secondary" onPress={() => setMode('view')} />
-        </View>
-      </ScrollView>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 220 }}>
+          <DemandRequestForm
+            mode={mode}
+            initial={{
+              siteId: data.siteId,
+              siteName: data.site.name,
+              vendorId: data.vendorId ?? undefined,
+              lineItems: data.lineItems.map((li) => ({ item: li.item, quantity: li.quantity, unit: li.unit })),
+              notes: data.notes ?? undefined,
+            }}
+            submitting={mode === 'edit' ? saving : resubmitting}
+            submitLabel={mode === 'edit' ? 'Save changes' : 'Resubmit'}
+            onSubmit={async (values: DemandFormValues) => {
+              try {
+                const body = { vendorId: values.vendorId, lineItems: values.lineItems, notes: values.notes };
+                if (mode === 'edit') await update({ id, body }).unwrap();
+                else await resubmit({ id, body }).unwrap();
+                setMode('view');
+              } catch {
+                Alert.alert('Could not save', 'Please check your connection and try again.');
+              }
+            }}
+          />
+          <View style={styles.cancelEditWrap}>
+            <Button title="Cancel editing" variant="secondary" onPress={() => setMode('view')} />
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     );
   }
 
@@ -220,39 +223,41 @@ function GrnDetail({ id }: { id: string }) {
 
   if (mode === 'edit' || mode === 'resubmit') {
     return (
-      <ScrollView keyboardShouldPersistTaps="handled">
-        <GrnForm
-          mode={mode}
-          initial={{
-            siteId: data.siteId,
-            siteName: data.site.name,
-            demandRequestId: data.demandRequestId ?? undefined,
-            lineItems: data.lineItems.map((li) => ({ item: li.item, quantity: li.quantity, unit: li.unit })),
-            photoUrls: data.photoUrls,
-            notes: data.notes ?? undefined,
-          }}
-          submitting={mode === 'edit' ? saving : resubmitting}
-          submitLabel={mode === 'edit' ? 'Save changes' : 'Resubmit'}
-          onSubmit={async (values: GrnFormValues) => {
-            try {
-              const body = {
-                demandRequestId: values.demandRequestId,
-                lineItems: values.lineItems,
-                photoUrls: values.photoUrls,
-                notes: values.notes,
-              };
-              if (mode === 'edit') await update({ id, body }).unwrap();
-              else await resubmit({ id, body }).unwrap();
-              setMode('view');
-            } catch {
-              Alert.alert('Could not save', 'Please check your connection and try again.');
-            }
-          }}
-        />
-        <View style={styles.cancelEditWrap}>
-          <Button title="Cancel editing" variant="secondary" onPress={() => setMode('view')} />
-        </View>
-      </ScrollView>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 220 }}>
+          <GrnForm
+            mode={mode}
+            initial={{
+              siteId: data.siteId,
+              siteName: data.site.name,
+              demandRequestId: data.demandRequestId ?? undefined,
+              lineItems: data.lineItems.map((li) => ({ item: li.item, quantity: li.quantity, unit: li.unit })),
+              photoUrls: data.photoUrls,
+              notes: data.notes ?? undefined,
+            }}
+            submitting={mode === 'edit' ? saving : resubmitting}
+            submitLabel={mode === 'edit' ? 'Save changes' : 'Resubmit'}
+            onSubmit={async (values: GrnFormValues) => {
+              try {
+                const body = {
+                  demandRequestId: values.demandRequestId,
+                  lineItems: values.lineItems,
+                  photoUrls: values.photoUrls,
+                  notes: values.notes,
+                };
+                if (mode === 'edit') await update({ id, body }).unwrap();
+                else await resubmit({ id, body }).unwrap();
+                setMode('view');
+              } catch {
+                Alert.alert('Could not save', 'Please check your connection and try again.');
+              }
+            }}
+          />
+          <View style={styles.cancelEditWrap}>
+            <Button title="Cancel editing" variant="secondary" onPress={() => setMode('view')} />
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     );
   }
 
@@ -262,7 +267,7 @@ function GrnDetail({ id }: { id: string }) {
       <Field label="Site" value={data.site.name} />
       {data.demandRequest && <Field label="Linked Demand" value={`#${data.demandRequest.id.slice(-6)} (${data.demandRequest.status})`} />}
       <LineItems items={data.lineItems} />
-      <Photos label="Photos" urls={data.photoUrls} />
+      <PhotoGallery label="Photos" urls={data.photoUrls} />
       {data.notes && <Field label="Notes" value={data.notes} />}
       {data.status === 'rejected' && data.rejectionReason && <Field label="Rejection reason" value={data.rejectionReason} danger />}
 
@@ -365,20 +370,6 @@ function LineItems({ items }: { items: { item: string; quantity: string; unit: s
   );
 }
 
-function Photos({ label, urls }: { label: string; urls: string[] }) {
-  if (urls.length === 0) return null;
-  return (
-    <View style={styles.field}>
-      <Text style={styles.fieldLabel}>{label}</Text>
-      <View style={styles.photoRow}>
-        {urls.map((url) => (
-          <Image key={url} source={{ uri: url }} style={styles.photo} />
-        ))}
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   container: { padding: 20, gap: 16, paddingBottom: 48 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
@@ -388,8 +379,6 @@ const styles = StyleSheet.create({
   dangerText: { color: Brand.rust },
   strikethrough: { textDecorationLine: 'line-through', color: Brand.textMuted },
   approvedValue: { color: Brand.green, fontWeight: '700' },
-  photoRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
-  photo: { width: 84, height: 84, borderRadius: 10, backgroundColor: Brand.border },
   actions: { gap: 12, marginTop: 12 },
   cancelEditWrap: { paddingHorizontal: 20, paddingBottom: 40 },
 });

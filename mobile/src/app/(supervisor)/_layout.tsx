@@ -1,24 +1,10 @@
-import { Tabs } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { LogoutButton } from '@/components/logout-button';
-import { Brand } from '@/constants/theme';
+import { Stack } from 'expo-router';
 
-export default function SupervisorTabsLayout() {
+export default function SupervisorLayout() {
   return (
-    <Tabs
-      screenOptions={{
-        headerRight: () => <LogoutButton />,
-        tabBarActiveTintColor: Brand.navy,
-        tabBarInactiveTintColor: Brand.textMuted,
-      }}
-    >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Pending',
-          tabBarIcon: ({ color, size }) => <Ionicons name="time-outline" color={typeof color === 'string' ? color : Brand.textMuted} size={size} />,
-        }}
-      />
-    </Tabs>
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="review/[type]/[id]" options={{ headerShown: true, title: 'Review Request' }} />
+    </Stack>
   );
 }
