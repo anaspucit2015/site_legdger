@@ -5,7 +5,7 @@ export type User = {
   id: string;
   name: string;
   email: string;
-  role: 'admin' | 'site_supervisor' | 'accountant';
+  role: 'admin' | 'site_supervisor' | 'accountant' | 'contractor';
   isActive: boolean;
   isArchived: boolean;
   createdAt: string;
@@ -13,11 +13,12 @@ export type User = {
 
 export const usersApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    getUsers: build.query<PaginatedResult<User>, { page?: number; limit?: number } | void>({
+    getUsers: build.query<PaginatedResult<User>, { page?: number; limit?: number; role?: string } | void>({
       query: (params) => {
         const qs = new URLSearchParams();
         if (params?.page) qs.set('page', String(params.page));
         if (params?.limit) qs.set('limit', String(params.limit));
+        if (params?.role) qs.set('role', params.role);
         const str = qs.toString();
         return str ? `/users?${str}` : '/users';
       },

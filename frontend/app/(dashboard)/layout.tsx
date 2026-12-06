@@ -11,6 +11,7 @@ import {
   FileText, Trash2, ListChecks, MapPin, Users,
   PlusCircle, Wallet, LogOut, LayoutDashboard, ClipboardList, BarChart2,
   ChevronDown, LucideIcon, Scale, ReceiptText, CreditCard,
+  HardHat, ClipboardCheck, PackageCheck,
 } from 'lucide-react';
 
 type NavChild = { label: string; href: string; icon: LucideIcon };
@@ -39,10 +40,20 @@ const navByRole: Record<string, NavEntry[]> = {
         { label: 'Submit Bill',     href: '/admin/bills/new',              icon: PlusCircle    },
       ],
     },
-    { type: 'link', label: 'Tasks',   href: '/admin/tasks',   icon: ListChecks },
-    { type: 'link', label: 'Sites',   href: '/admin/sites',   icon: MapPin     },
-    { type: 'link', label: 'Vendors', href: '/admin/vendors', icon: Users      },
-    { type: 'link', label: 'Users',   href: '/admin/users',   icon: Users      },
+    { type: 'link', label: 'Tasks',       href: '/admin/tasks',             icon: ListChecks },
+    { type: 'link', label: 'Sites',       href: '/admin/sites',             icon: MapPin     },
+    { type: 'link', label: 'Vendors',     href: '/admin/vendors',           icon: Users      },
+    { type: 'link', label: 'Users',       href: '/admin/users',             icon: Users      },
+    { type: 'link', label: 'Contractors', href: '/admin/contractors',       icon: HardHat    },
+    { type: 'link', label: 'Site Assignments', href: '/admin/site-assignments', icon: MapPin },
+    {
+      type: 'group', label: 'Requests', href: '/admin/requests/work-done', icon: ClipboardCheck,
+      children: [
+        { label: 'Work Done', href: '/admin/requests/work-done', icon: ClipboardCheck },
+        { label: 'Demand',    href: '/admin/requests/demand',    icon: FileText        },
+        { label: 'GRN',       href: '/admin/requests/grn',        icon: PackageCheck    },
+      ],
+    },
     {
       type: 'group', label: 'Balance', href: '/admin/balance', icon: Scale,
       children: [
@@ -70,6 +81,14 @@ const navByRole: Record<string, NavEntry[]> = {
         { label: 'Submit Bill', href: '/site-supervisor/bills/new', icon: PlusCircle },
       ],
     },
+    {
+      type: 'group', label: 'Requests', href: '/site-supervisor/requests/work-done', icon: ClipboardCheck,
+      children: [
+        { label: 'Work Done', href: '/site-supervisor/requests/work-done', icon: ClipboardCheck },
+        { label: 'Demand',    href: '/site-supervisor/requests/demand',    icon: FileText        },
+        { label: 'GRN',       href: '/site-supervisor/requests/grn',       icon: PackageCheck    },
+      ],
+    },
   ],
   accountant: [
     {
@@ -88,10 +107,20 @@ const navByRole: Record<string, NavEntry[]> = {
         { label: 'Submit Bill', href: '/accountant/bills/new', icon: PlusCircle    },
       ],
     },
-    { type: 'link', label: 'Tasks',   href: '/admin/tasks',   icon: ListChecks },
-    { type: 'link', label: 'Sites',   href: '/admin/sites',   icon: MapPin     },
-    { type: 'link', label: 'Vendors', href: '/admin/vendors', icon: Users      },
-    { type: 'link', label: 'Users',   href: '/admin/users',   icon: Users      },
+    { type: 'link', label: 'Tasks',       href: '/admin/tasks',             icon: ListChecks },
+    { type: 'link', label: 'Sites',       href: '/admin/sites',             icon: MapPin     },
+    { type: 'link', label: 'Vendors',     href: '/admin/vendors',           icon: Users      },
+    { type: 'link', label: 'Users',       href: '/admin/users',             icon: Users      },
+    { type: 'link', label: 'Contractors', href: '/admin/contractors',       icon: HardHat    },
+    { type: 'link', label: 'Site Assignments', href: '/admin/site-assignments', icon: MapPin },
+    {
+      type: 'group', label: 'Requests', href: '/admin/requests/work-done', icon: ClipboardCheck,
+      children: [
+        { label: 'Work Done', href: '/admin/requests/work-done', icon: ClipboardCheck },
+        { label: 'Demand',    href: '/admin/requests/demand',    icon: FileText        },
+        { label: 'GRN',       href: '/admin/requests/grn',        icon: PackageCheck    },
+      ],
+    },
     {
       type: 'group', label: 'Balance', href: '/accountant/balance', icon: Scale,
       children: [
