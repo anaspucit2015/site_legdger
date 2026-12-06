@@ -11,8 +11,8 @@ export class ContractorsController {
   constructor(private contractorsService: ContractorsService) {}
 
   // Creates the login (User, role=contractor) and the party record (Contractor)
-  // together in one transaction — admin-only.
-  @Roles('admin')
+  // together in one transaction.
+  @Roles('admin', 'accountant')
   @Post()
   create(@Body() dto: CreateContractorDto) {
     return this.contractorsService.create(dto);

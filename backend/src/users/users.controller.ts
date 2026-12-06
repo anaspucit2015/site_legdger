@@ -29,8 +29,8 @@ export class UsersController {
 
   @Roles('admin', 'accountant')
   @Get()
-  findAll(@Query('page') page?: string, @Query('limit') limit?: string) {
-    return this.usersService.findAll(Number(page) || 1, Number(limit) || 20);
+  findAll(@Query('page') page?: string, @Query('limit') limit?: string, @Query('role') role?: string) {
+    return this.usersService.findAll(Number(page) || 1, Number(limit) || 20, role);
   }
 
   @Roles('admin', 'accountant')

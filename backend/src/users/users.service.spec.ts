@@ -13,4 +13,24 @@ describe('UsersService', () => {
     expect(prisma.user.findUnique).not.toHaveBeenCalled();
     expect(prisma.user.create).not.toHaveBeenCalled();
   });
+
+  it('findAll filters by role when given, and omits the filter when not', async () => {
+    const prisma: any = {
+      user: {
+        findMany: jest.fn().mockResolvedValue([]),
+        count: jest.fn().mockResolvedValue(0),
+      },
+    };
+    const service = new UsersService(prisma);
+
+    await service.findAll(1, 20, 'site_supervisor');
+    expect(prisma.user.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { role: 'site_supervisor' } }),
+    );
+    expect(prisma.user.count).toHaveBeenCalledWith({ where: { role: 'site_supervisor' } });
+
+    await service.findAll(1, 20);
+    expect(prisma.user.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: {} }));
+    expect(prisma.user.count).toHaveBeenCalledWith({ where: {} });
+  });
 });

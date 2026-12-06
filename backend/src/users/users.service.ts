@@ -27,16 +27,18 @@ export class UsersService {
     });
   }
 
-  async findAll(page = 1, limit = 20) {
+  async findAll(page = 1, limit = 20, role?: string) {
     const skip = (page - 1) * limit;
+    const where = role ? { role: role as any } : {};
     const [data, total] = await Promise.all([
       this.prisma.user.findMany({
+        where,
         select: SELECT,
         orderBy: { createdAt: 'desc' },
         skip,
         take: limit,
       }),
-      this.prisma.user.count(),
+      this.prisma.user.count({ where }),
     ]);
     return { data, total, page, limit };
   }
