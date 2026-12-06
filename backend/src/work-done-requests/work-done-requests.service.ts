@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 import { PrismaService } from '../prisma/prisma.service';
 import { SiteAccessService } from '../common/site-access/site-access.service';
@@ -271,8 +272,21 @@ export class WorkDoneRequestsService {
         });
       }
 
+      // Auto-generate the contractor's bill — always starts pending; only
+      // admin/accountant can approve/void/edit it (decision 2026-12-07). The
+      // unique constraint on ContractorBill.workDoneRequestId, combined with
+      // this transaction's Serializable isolation and the pending-only guard
+      // above, keeps this to exactly one bill per request even under a race.
+      await tx.contractorBill.create({
+        data: {
+          contractorId: updated.contractorId,
+          workDoneRequestId: id,
+          totalAmount: approvedAmount,
+        },
+      });
+
       return updated;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   async reject(id: string, dto: RejectWorkDoneRequestDto, user: AuthUser) {

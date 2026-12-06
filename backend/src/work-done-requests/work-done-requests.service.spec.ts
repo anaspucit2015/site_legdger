@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Decimal } from '@prisma/client/runtime/library';
 import { WorkDoneRequestsService } from './work-done-requests.service';
 import { SiteAccessService } from '../common/site-access/site-access.service';
@@ -16,6 +16,9 @@ function createPrismaMock() {
     },
     contractor: {
       findUnique: jest.fn(),
+    },
+    contractorBill: {
+      create: jest.fn(),
     },
   };
   prisma.$transaction = jest.fn((cb: any) => cb(prisma));
@@ -220,5 +223,49 @@ describe('WorkDoneRequestsService — modify audit trail', () => {
     await service.approve('wdr-1', { id: 'sup-1', role: 'site_supervisor' });
 
     expect(prisma.workDoneRequestChange.createMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('WorkDoneRequestsService — contractor bill generation (decision 2026-12-07)', () => {
+  const baseRequest = {
+    id: 'wdr-1',
+    siteId: 'site-1',
+    status: 'pending',
+    quantity: new Decimal(10),
+    rate: new Decimal(5),
+    amount: new Decimal(50),
+    createdById: 'contractor-user-1',
+    contractorId: 'contractor-1',
+  };
+
+  it('approving a pending request creates exactly one pending ContractorBill for the approved amount', async () => {
+    const prisma = createPrismaMock();
+    prisma.workDoneRequest.findUnique.mockResolvedValue({ ...baseRequest });
+    prisma.workDoneRequest.update.mockImplementation(async ({ data }: any) => ({ ...baseRequest, ...data }));
+    const siteAccess = fakeSiteAccess(new Set(['sup-1:site-1']));
+    const service = new WorkDoneRequestsService(prisma, siteAccess);
+
+    await service.approve('wdr-1', { id: 'sup-1', role: 'site_supervisor' });
+
+    expect(prisma.contractorBill.create).toHaveBeenCalledTimes(1);
+    expect(prisma.contractorBill.create).toHaveBeenCalledWith({
+      data: {
+        contractorId: 'contractor-1',
+        workDoneRequestId: 'wdr-1',
+        totalAmount: baseRequest.amount,
+      },
+    });
+  });
+
+  it('a second approval attempt on an already-approved request is rejected before any bill is created', async () => {
+    const prisma = createPrismaMock();
+    prisma.workDoneRequest.findUnique.mockResolvedValue({ ...baseRequest, status: 'approved' });
+    const siteAccess = fakeSiteAccess(new Set(['sup-1:site-1']));
+    const service = new WorkDoneRequestsService(prisma, siteAccess);
+
+    await expect(service.approve('wdr-1', { id: 'sup-1', role: 'site_supervisor' })).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(prisma.contractorBill.create).not.toHaveBeenCalled();
   });
 });

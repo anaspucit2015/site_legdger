@@ -14,6 +14,7 @@ import { SiteAssignmentsModule } from './site-assignments/site-assignments.modul
 import { WorkDoneRequestsModule } from './work-done-requests/work-done-requests.module';
 import { DemandRequestsModule } from './demand-requests/demand-requests.module';
 import { GoodsReceiptsModule } from './goods-receipts/goods-receipts.module';
+import { ContractorBillsModule } from './contractor-bills/contractor-bills.module';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { GoodsReceiptsModule } from './goods-receipts/goods-receipts.module';
     WorkDoneRequestsModule,
     DemandRequestsModule,
     GoodsReceiptsModule,
+    ContractorBillsModule,
   ],
 })
 export class AppModule {}
