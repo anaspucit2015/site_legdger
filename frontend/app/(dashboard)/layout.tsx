@@ -46,6 +46,8 @@ const navByRole: Record<string, NavEntry[]> = {
     { type: 'link', label: 'Users',       href: '/admin/users',             icon: Users      },
     { type: 'link', label: 'Contractors', href: '/admin/contractors',       icon: HardHat    },
     { type: 'link', label: 'Site Assignments', href: '/admin/site-assignments', icon: MapPin },
+    { type: 'link', label: 'Contractor Bills', href: '/admin/contractor-bills', icon: ReceiptText },
+    { type: 'link', label: 'Contractor Payments', href: '/admin/contractor-payments', icon: Wallet },
     {
       type: 'group', label: 'Requests', href: '/admin/requests/work-done', icon: ClipboardCheck,
       children: [
@@ -113,6 +115,8 @@ const navByRole: Record<string, NavEntry[]> = {
     { type: 'link', label: 'Users',       href: '/admin/users',             icon: Users      },
     { type: 'link', label: 'Contractors', href: '/admin/contractors',       icon: HardHat    },
     { type: 'link', label: 'Site Assignments', href: '/admin/site-assignments', icon: MapPin },
+    { type: 'link', label: 'Contractor Bills', href: '/admin/contractor-bills', icon: ReceiptText },
+    { type: 'link', label: 'Contractor Payments', href: '/admin/contractor-payments', icon: Wallet },
     {
       type: 'group', label: 'Requests', href: '/admin/requests/work-done', icon: ClipboardCheck,
       children: [

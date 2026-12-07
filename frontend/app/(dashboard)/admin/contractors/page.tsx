@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import Link from 'next/link';
 import {
   useGetContractorsQuery, useCreateContractorMutation, useUpdateContractorMutation, Contractor,
 } from '@/lib/api/contractorsApi';
@@ -9,7 +10,7 @@ import {
   Table, THead, TBody, Th, Tr, Td, TableLoading,
   PageHeader,
 } from '@/components/ui';
-import { Plus } from 'lucide-react';
+import { Plus, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 
 type Filter = 'all' | 'active' | 'inactive' | 'archived';
@@ -24,6 +25,7 @@ const emptyForm = {
   name: '', email: '', password: '',
   contactPerson: '', phone: '', contactEmail: '', address: '',
   bankName: '', accountTitle: '', accountNumber: '', iban: '', branchCode: '',
+  currentBalance: '',
 };
 
 export default function AdminContractorsPage() {
@@ -78,6 +80,7 @@ export default function AdminContractorsPage() {
         ...(form.accountNumber ? { accountNumber: form.accountNumber } : {}),
         ...(form.iban ? { iban: form.iban } : {}),
         ...(form.branchCode ? { branchCode: form.branchCode } : {}),
+        ...(form.currentBalance ? { currentBalance: Number(form.currentBalance) } : {}),
       }).unwrap();
       resetForm();
       setShowForm(false);
@@ -179,6 +182,11 @@ export default function AdminContractorsPage() {
                   </Td>
                   <Td right>
                     <div className="flex gap-2 justify-end">
+                      <Link href={`/admin/contractor-payments?contractorId=${c.id}`}>
+                        <Button size="sm" variant="ghost">
+                          <Wallet size={13} /> Payments
+                        </Button>
+                      </Link>
                       {!c.isActive && !c.isArchived && (
                         <Button size="sm" variant="ghost" onClick={() => handleReactivate(c.id)} style={{ color: '#1e6e49' }}>
                           Reactivate
@@ -225,7 +233,18 @@ export default function AdminContractorsPage() {
             <Input label="Account Number" value={form.accountNumber} onChange={(e) => setForm({ ...form, accountNumber: e.target.value })} />
             <Input label="IBAN" value={form.iban} onChange={(e) => setForm({ ...form, iban: e.target.value })} />
           </div>
-          <Input label="Branch Code" value={form.branchCode} onChange={(e) => setForm({ ...form, branchCode: e.target.value })} />
+          <div className="grid grid-cols-2 gap-3">
+            <Input label="Branch Code" value={form.branchCode} onChange={(e) => setForm({ ...form, branchCode: e.target.value })} />
+            <Input
+              label="Opening Balance (PKR) — optional"
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="0"
+              value={form.currentBalance}
+              onChange={(e) => setForm({ ...form, currentBalance: e.target.value })}
+            />
+          </div>
 
           <div>
             <p className="block text-sm font-medium mb-1.5" style={{ color: 'var(--text-secondary)', fontFamily: 'var(--font-body)' }}>
