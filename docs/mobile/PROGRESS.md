@@ -7,7 +7,7 @@
 
 Phases 1-4 are all **committed and pushed** to `feature/mobile` (`0aa48ea`), migration applied, hands-on tested by you on a device. **Not deployed** (mobile is never deployed to Render/Vercel — see "What goes to production" below; this just means no EAS build yet, which is Phase 8).
 
-Phases 5, 6, and 7 are all committed (see their log entries). Phase 7 (offline support for contractor request creation) has been device-tested by you — Work Done, Demand, and GRN all confirmed queuing offline and syncing correctly on reconnect, including a real bug found and fixed mid-session (see the Phase 7 log entry). **Start here next session:** the retry/failure path in Phase 7 is still untested (not blocking, you'll test opportunistically) — otherwise, Phase 8 (Android/EAS build) is the last item on the mobile roadmap, or any follow-up from your own click-through of the Phase 6 web screens (also still not browser-tested).
+Phases 5 through 8 are all committed (see their log entries). Phase 8's actual EAS cloud build is **queued, not yet confirmed finished** — see the Phase 8 log entry for the build URL. **Start here next session:** check the build finished, download and install the APK on an Android device, confirm it launches and talks to the real backend. Also still open: the Phase 7 retry/failure path (untested) and your click-through of the Phase 6 web screens (also still not browser-tested).
 
 Open items, not blocking Phase 6:
 1. **Contractor's "My Requests" tab is now redundant** (flagged 2026-12-04, not acted on) — since the Phase 4 follow-up restructuring gave each of the Work Done/Demand/GRN tabs its own filtered list, "My Requests" just duplicates that combined across types. Left in place; remove if/when you confirm you don't want it.
@@ -87,7 +87,7 @@ Commit scoping, effective 2026-12-01: every commit stays within exactly one of `
 | 5 | Web (admin/accountant/supervisor): create contractor, assign sites, review (approve/modify/reject) Work Done/Demand/GRN requests — scope expanded 2026-12-07 | DONE — committed |
 | 6 | Auto-generated contractor bill on approved work, balance and payments through a new vendor-style ledger, web screens for contractors | DONE — committed, backend + web screens, both migrations applied |
 | 7 | Offline support for the forms | DONE — committed, device-tested (contractor creation only; retry/failure path not yet tested) |
-| 8 | Android build (EAS APK) and distribution | NOT STARTED |
+| 8 | Android build (EAS APK) and distribution | Committed — EAS linked, icons, eas.json; cloud build queued, awaiting completion + install confirmation |
 
 ## Phase log
 
@@ -448,3 +448,20 @@ Scope confirmed with you before building: **contractor creation only** (Work Don
 - No automated tests — matches every prior mobile phase (no test framework exists in `mobile/`).
 
 **Manual test plan for your device pass:** enable airplane mode → submit a Work Done Request with 2 photos → confirm it appears at the top of the Work Done tab with a "QUEUED" chip, no error, and the offline banner shows "1 request queued" → disable airplane mode → confirm the sync engine picks it up with no user action, the photos upload, the request POSTs, and the card is replaced by the real server row with a "PENDING" chip. Separately: queue a request, stop the backend dev server, re-enable connectivity, confirm the item lands in a `failed` state with a visible reason and a working Retry button once the backend is back up. Also spot-check Demand (no photos) and GRN (photos + optional linked Demand) the same way.
+
+### Phase 8 — Android build (EAS) — configured (2026-12-08), committed (`22155ed`), build queued
+
+**EAS project linked:** you created a project on the Expo dashboard and ran `npx eas-cli login` + `npx eas-cli init --id 12e75874-b015-4220-9b11-67eee89facd0` from inside `mobile/` yourself (the login step needs your own credentials — I can't do it). That wrote `extra.eas.projectId`, renamed `slug` to `site-ledger` (to match the dashboard project), added `owner: "t-rex-team"`, and auto-added `READ_EXTERNAL_STORAGE`/`WRITE_EXTERNAL_STORAGE`/`INTERNET` Android permissions (expected, inferred from the installed packages — `expo-file-system` and all network calls). Reviewed the full diff with you before proceeding.
+
+**Real app icon/logo, built this session (your call — you asked me to create it rather than wait for an asset from you):** derived from the existing brand mark already used on web and the mobile login screen (`frontend/components/logo.tsx` — navy rounded square, white clipboard, amber clip, amber dot), not a new design. Generated via `sharp` (rasterizing hand-written SVG matching that component's exact shapes/colors — no new tool installed, `sharp` already existed in `frontend/node_modules`, required by absolute path since this is mobile's asset pipeline):
+- `icon.png` (1024×1024) — the full mark, matches the brand's existing rounded-square tile treatment.
+- `android-icon-foreground.png` (512×512, transparent) + `android-icon-background.png` (512×512, flat `#1B3A5C` navy) — Android's adaptive icon, split into layers per Android's convention. The foreground glyph is deliberately scaled/centered to ~56% of the canvas (well inside the ~66% "safe zone" Android's circular/squircle launcher masks reveal) so it isn't clipped on any launcher shape — verified by compositing foreground over background locally and visually checking the result.
+- `android-icon-monochrome.png` (432×432) — solid-white silhouette of the same glyph, transparent elsewhere, for Android 13+ themed icons (the OS re-tints this from the alpha channel; internal detail is necessarily lost in a single-color silhouette, which is expected/standard for this icon type).
+- `splash-icon.png` (320×320) and `favicon.png` (48×48, web-only/unused but kept consistent) — the full mark again.
+- `app.json`: `android.adaptiveIcon.backgroundColor` updated from the placeholder `#E6F4FE` to brand navy `#1B3A5C`; `expo-splash-screen`'s `backgroundColor` updated from the placeholder `#208AEF` to brand paper `#F6F5F1`. This closes the open item flagged back in the Phase 3 UI fix ("no real SiteLedger logo/icon asset").
+
+**`eas.json`** (new): one `production` build profile — `distribution: "internal"` (direct-install artifact, not a Play Store submission), `android.buildType: "apk"` (matches the working rules: "Built as an APK," not an AAB), `env.EXPO_PUBLIC_API_URL` pointed at the real deployed backend, `https://site-ledger-backend-47jc.onrender.com` (you provided this URL; I verified it's live and the real backend — not a placeholder — by curling it: a cold-start timeout on the first request, confirming the Render free-tier service to spin up, then a successful `POST /auth/login` against the seeded admin account on the retry). `cli.appVersionSource: "remote"` lets EAS auto-manage the Android `versionCode` per build rather than needing manual bumps in `app.json` each time.
+
+**Build queued** (you asked me to run it): `npx eas-cli build --platform android --profile production --no-wait` — logs/status at `https://expo.dev/accounts/t-rex-team/projects/site-ledger/builds/7c66c953-8f55-4e9b-9552-6578a82b0697`. Not waited-on synchronously (cloud build takes a while); check that URL or `eas build:list` for completion, then download the APK from there to install directly on an Android device (enabling "install unknown apps" for whichever app you download it through, same as any sideloaded APK).
+
+**Committed** (`22155ed`, `mobile/` only): `app.json`, `eas.json`, the regenerated icon/splash assets.
