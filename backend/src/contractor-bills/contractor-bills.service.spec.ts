@@ -63,7 +63,7 @@ describe('ContractorBillsService — approve', () => {
   it('credits the contractor balance and writes one BILL_APPROVED transaction', async () => {
     const prisma = createPrismaMock();
     prisma.contractorBill.findUnique.mockResolvedValue({ ...pendingBill });
-    prisma.contractor.findUnique.mockResolvedValue({ id: 'contractor-1', currentBalance: new Decimal(0) });
+    prisma.contractor.findUnique.mockResolvedValue({ id: 'contractor-1', currentBalance: new Decimal(0), advanceBalance: new Decimal(0) });
     prisma.contractorBill.update.mockImplementation(async ({ data }: any) => ({ ...pendingBill, ...data }));
     const service = new ContractorBillsService(prisma, fakeSiteAccess());
 
@@ -78,6 +78,7 @@ describe('ContractorBillsService — approve', () => {
         contractorId: 'contractor-1',
         type: 'BILL_APPROVED',
         contractorBillId: 'bill-1',
+        advanceAfter: new Decimal(0),
         performedById: 'admin-1',
       }),
     });
@@ -97,7 +98,7 @@ describe('ContractorBillsService — void', () => {
     const prisma = createPrismaMock();
     prisma.contractorBill.findUnique.mockResolvedValue({ ...pendingBill, status: 'approved' });
     prisma.contractorTransaction.findFirst.mockResolvedValue({ id: 'txn-1', reversedBy: [] });
-    prisma.contractor.findUnique.mockResolvedValue({ id: 'contractor-1', currentBalance: new Decimal(100) });
+    prisma.contractor.findUnique.mockResolvedValue({ id: 'contractor-1', currentBalance: new Decimal(100), advanceBalance: new Decimal(0) });
     prisma.contractorBill.update.mockImplementation(async ({ data }: any) => ({ ...pendingBill, ...data }));
     const service = new ContractorBillsService(prisma, fakeSiteAccess());
 
@@ -108,7 +109,12 @@ describe('ContractorBillsService — void', () => {
       data: { currentBalance: new Decimal(0) },
     });
     expect(prisma.contractorTransaction.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ type: 'REVERSAL', reversesId: 'txn-1', notes: 'mistake' }),
+      data: expect.objectContaining({
+        type: 'REVERSAL',
+        reversesId: 'txn-1',
+        advanceAfter: new Decimal(0),
+        notes: 'mistake',
+      }),
     });
   });
 

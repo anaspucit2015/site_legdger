@@ -44,7 +44,10 @@ enum ContractorBillStatus {
 }
 
 enum ContractorTxnType {
+  ADVANCE_GIVEN
   BILL_APPROVED
+  ADVANCE_APPLIED
+  CONTRACTOR_PAYMENT
   REVERSAL
 }
 
@@ -478,12 +481,23 @@ model ContractorTransaction {
   contractorId     String
   type             ContractorTxnType
   amount           Decimal           @db.Decimal(12, 2)
+
+  // CONTRACTOR_PAYMENT only
+  paymentMethod PaymentMethod?
+  paymentRef    String?
+
+  // BILL_APPROVED only
   contractorBillId String?
-  reversesId       String?
-  outstandingAfter Decimal           @db.Decimal(12, 2)
-  notes            String?
-  performedById    String
-  createdAt        DateTime          @default(now())
+
+  // REVERSAL only
+  reversesId String?
+
+  outstandingAfter Decimal @db.Decimal(12, 2)
+  advanceAfter     Decimal @db.Decimal(12, 2) @default(0)
+
+  notes         String?
+  performedById String
+  createdAt     DateTime @default(now())
 
   contractor     Contractor              @relation(fields: [contractorId], references: [id])
   contractorBill ContractorBill?         @relation(fields: [contractorBillId], references: [id])

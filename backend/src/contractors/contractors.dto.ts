@@ -1,4 +1,4 @@
-import { IsArray, IsEmail, IsOptional, IsString, MinLength } from 'class-validator';
+import { IsArray, IsEmail, IsIn, IsNotEmpty, IsNumber, IsOptional, IsPositive, IsString, MinLength } from 'class-validator';
 
 export class CreateContractorDto {
   @IsString()
@@ -50,6 +50,12 @@ export class CreateContractorDto {
   @IsArray()
   @IsString({ each: true })
   siteIds: string[];
+
+  // Fixed at creation — becomes the permanent openingBalance baseline (same
+  // convention as CreateVendorDto.currentBalance).
+  @IsOptional()
+  @IsNumber()
+  currentBalance?: number;
 }
 
 export class UpdateContractorDto {
@@ -98,4 +104,47 @@ export class UpdateContractorDto {
 
   @IsOptional()
   isArchived?: boolean;
+}
+
+export class GiveAdvanceDto {
+  @IsNumber()
+  @IsPositive()
+  amount: number;
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
+}
+
+export class ApplyAdvanceDto {
+  @IsNumber()
+  @IsPositive()
+  amount: number;
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
+}
+
+export class PayContractorDto {
+  @IsNumber()
+  @IsPositive()
+  amount: number;
+
+  @IsIn(['CASH', 'BANK_TRANSFER', 'CHEQUE', 'JAZZCASH_EASYPAISA'])
+  paymentMethod: 'CASH' | 'BANK_TRANSFER' | 'CHEQUE' | 'JAZZCASH_EASYPAISA';
+
+  @IsOptional()
+  @IsString()
+  paymentRef?: string;
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
+}
+
+export class ReverseContractorTransactionDto {
+  @IsString()
+  @IsNotEmpty()
+  reason: string;
 }

@@ -94,6 +94,7 @@ export class ContractorBillsService {
 
       const amount = new Decimal(bill.totalAmount.toString());
       const outstandingAfter = new Decimal(contractor.currentBalance.toString()).add(amount);
+      const advanceAfter = new Decimal(contractor.advanceBalance.toString());
 
       await tx.contractor.update({
         where: { id: bill.contractorId },
@@ -107,6 +108,7 @@ export class ContractorBillsService {
           amount: bill.totalAmount,
           contractorBillId: id,
           outstandingAfter,
+          advanceAfter,
           performedById: user.id,
         },
       });
@@ -141,6 +143,7 @@ export class ContractorBillsService {
 
       const amount = new Decimal(bill.totalAmount.toString());
       const outstandingAfter = new Decimal(contractor.currentBalance.toString()).sub(amount);
+      const advanceAfter = new Decimal(contractor.advanceBalance.toString());
 
       await tx.contractor.update({
         where: { id: bill.contractorId },
@@ -154,6 +157,7 @@ export class ContractorBillsService {
           amount: bill.totalAmount,
           reversesId: originalTxn.id,
           outstandingAfter,
+          advanceAfter,
           notes: dto.reason,
           performedById: user.id,
         },
