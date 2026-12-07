@@ -7,7 +7,7 @@
 
 Phases 1-4 are all **committed and pushed** to `feature/mobile` (`0aa48ea`), migration applied, hands-on tested by you on a device. **Not deployed** (mobile is never deployed to Render/Vercel — see "What goes to production" below; this just means no EAS build yet, which is Phase 8).
 
-Phase 5 and Phase 6 (both backend slices plus the web screens — Contractor Bills and Contractor Payments) are built and **committed**. Phase 6 is now functionally complete end-to-end (bill generation → approve/void/amount-edit → advances/payments, all with a web UI). **Start here next session:** Phase 7 (offline support for the mobile forms) or Phase 8 (Android build) — or any follow-up from your own click-through of the Phase 6 screens (not yet browser-tested this session, see the Phase 6 web-screens log entry).
+Phases 5, 6, and 7 are all committed (see their log entries). Phase 7 (offline support for contractor request creation) has been device-tested by you — Work Done, Demand, and GRN all confirmed queuing offline and syncing correctly on reconnect, including a real bug found and fixed mid-session (see the Phase 7 log entry). **Start here next session:** the retry/failure path in Phase 7 is still untested (not blocking, you'll test opportunistically) — otherwise, Phase 8 (Android/EAS build) is the last item on the mobile roadmap, or any follow-up from your own click-through of the Phase 6 web screens (also still not browser-tested).
 
 Open items, not blocking Phase 6:
 1. **Contractor's "My Requests" tab is now redundant** (flagged 2026-12-04, not acted on) — since the Phase 4 follow-up restructuring gave each of the Work Done/Demand/GRN tabs its own filtered list, "My Requests" just duplicates that combined across types. Left in place; remove if/when you confirm you don't want it.
@@ -86,7 +86,7 @@ Commit scoping, effective 2026-12-01: every commit stays within exactly one of `
 | 4 | Supervisor screens: pending list, inspection notes and photos, approve / modify / reject | DONE — committed & pushed |
 | 5 | Web (admin/accountant/supervisor): create contractor, assign sites, review (approve/modify/reject) Work Done/Demand/GRN requests — scope expanded 2026-12-07 | DONE — committed |
 | 6 | Auto-generated contractor bill on approved work, balance and payments through a new vendor-style ledger, web screens for contractors | DONE — committed, backend + web screens, both migrations applied |
-| 7 | Offline support for the forms | NOT STARTED |
+| 7 | Offline support for the forms | DONE — committed, device-tested (contractor creation only; retry/failure path not yet tested) |
 | 8 | Android build (EAS APK) and distribution | NOT STARTED |
 
 ## Phase log
@@ -420,3 +420,31 @@ Two things you decided this round, not assumed:
 - `app/(dashboard)/layout.tsx`: added **Contractor Bills** and **Contractor Payments** flat links to both `admin` and `accountant` nav arrays, right after Site Assignments.
 
 **Not done, by design:** no changes to `vendors`/`bills` modules, `vendor-payments-page.tsx`, `admin/payments/page.tsx`, or the Vendor ledger page — all new, parallel code. No contractor self-service view (see above). No Lifetime Activity-style balance-report page for contractors — the combined Payments page's balance cards already cover that; a second page would just duplicate it.
+
+### Phase 7 — offline support for contractor request creation — DONE (2026-12-08), committed (`4be3e48`)
+
+Scope confirmed with you before building: **contractor creation only** (Work Done, Demand, GRN) — edit/cancel/resubmit and all supervisor review actions still require connectivity, unchanged. Photos defer their actual R2 upload to sync time (picked offline → stored as a local file URI only). A failed sync attempt is marked `failed` with the server's message and stays in the queue — never silently dropped or retried in a loop; only a connectivity transition or an explicit Retry tap tries it again. `npx tsc --noEmit`, `npx expo lint`, `npx expo-doctor` (19/20 — the 1 failure is the same pre-existing SDK patch-version drift flagged back in the Phase 3 UI fix, unrelated to this work) all pass.
+
+**Device-tested once, one real issue found and fixed same session:** you tested the Work Done happy path (airplane mode on → queued correctly, no error; airplane mode off → synced automatically) — it worked, but sync took noticeably longer than expected after reconnecting. Root cause: `use-network-status.ts` was gating on `NetInfo`'s `isConnected` flag alone, which flips `true` as soon as the radio reattaches — several seconds before `isInternetReachable` (DNS/DHCP actually working) catches up. The sync engine was firing into that half-connected window, where the first network request stalls before eventually going through. Fixed: `useNetworkStatus` now only reports "online" once `isInternetReachable === true` (not just non-false); `isConnected === false` is still immediately offline, and `isInternetReachable === null` (still determining) holds the previous state rather than flipping early. Also removed an unused `getIsOffline()` one-shot export from the same file (dead code, never ended up being called anywhere). Re-ran `tsc`/`expo lint`/`expo-doctor` after the fix — all still pass.
+
+**Re-tested after the fix, confirmed working:** Work Done (sync now prompt, no more lag), Demand (no photos, straightforward queue/sync), and GRN (photos + optional linked-Demand picker) all queue offline and sync correctly once back online.
+
+**Not yet tested:** the failure/retry path — forcing a sync failure (e.g. stopping the backend mid-sync) and confirming the "SYNC FAILED" chip, error message, and Retry button all work as designed. Worth doing before calling this fully verified, though the happy path across all three request types is now confirmed on a real device.
+
+**New dependencies** (`npx expo install`): `@react-native-async-storage/async-storage` (persists the queue across app restarts), `@react-native-community/netinfo` (connectivity detection).
+
+**New files**:
+- `mobile/src/store/offlineQueueSlice.ts` + `offlineQueuePersistence.ts` — a plain Redux slice (not RTK Query — these are locally-authored pending actions, not server cache) holding `QueuedRequest` items (`id, requestType, payload, pendingPhotos, uploadedPhotoUrls, status: queued|syncing|failed, error, createdAt`), persisted to `AsyncStorage` via a `store.subscribe` hook in `store.ts` and rehydrated once at startup in `app/_layout.tsx` (same place `loadAuth()` already runs).
+- `mobile/src/hooks/use-network-status.ts` — thin `NetInfo` wrapper (`useNetworkStatus()` hook + a one-shot `getIsOffline()`).
+- `mobile/src/lib/uploadPhoto.ts` — the `FileSystem.uploadAsync` + presigned-URL upload logic, extracted out of `use-photo-upload.ts` so both the live photo picker and the offline sync engine call the exact same upload code.
+- `mobile/src/hooks/use-offline-sync.ts` — the sync engine. Mounted once in `(contractor)/_layout.tsx` (not the root layout — this only needs to run where an authenticated contractor session and the create mutations exist). Runs on mount (covers "queued last session, app reopened already online") and on every offline→online transition; walks `queued`/`failed` items in order, uploads any pending photos, calls the matching create mutation, marks `synced` (removed from the queue) or `failed` — one item's failure never blocks the rest.
+- `mobile/src/components/queued-chip.tsx`, `queued-request-card.tsx`, `offline-banner.tsx` — new UI for queued items (amber "QUEUED"/"SYNCING…" or rust "SYNC FAILED", with Retry/Delete on a failed item) and a small "You're offline — N queued" banner.
+
+**Changed, and why — a real architectural gap found while building, not scope creep:** `PhotoPicker`'s `onChange` only ever emitted already-uploaded `objectUrls` — a photo picked offline (`objectUrl: null`) was silently invisible to the parent form's submit payload. Fixed by adding a new `onPendingChange` callback to `PhotoPicker` (`mobile/src/components/photo-picker.tsx`) carrying local-only photos through, and threading a new `pendingPhotos` field through `WorkDoneFormValues`/`GrnFormValues` (`work-done-request-form.tsx`, `grn-form.tsx`) and into the three `NewX` submit handlers (`(contractor)/request/[type]/new.tsx`). `use-photo-upload.ts` itself now checks `useNetworkStatus()` before attempting an upload — offline, a picked photo is stored with `pendingOffline: true` and no error shown (expected, not a failure).
+
+**Not done, by design:**
+- Edit/cancel/resubmit and all supervisor actions — still require connectivity, no behavior change.
+- A client-side idempotency key guarding against double-submission if the app crashes between "server accepted" and "queue item marked synced" — a real but rare (sub-second window) edge case, flagged as an accepted limitation rather than solved (would need a small backend de-dupe change, out of scope for a mobile-only phase).
+- No automated tests — matches every prior mobile phase (no test framework exists in `mobile/`).
+
+**Manual test plan for your device pass:** enable airplane mode → submit a Work Done Request with 2 photos → confirm it appears at the top of the Work Done tab with a "QUEUED" chip, no error, and the offline banner shows "1 request queued" → disable airplane mode → confirm the sync engine picks it up with no user action, the photos upload, the request POSTs, and the card is replaced by the real server row with a "PENDING" chip. Separately: queue a request, stop the backend dev server, re-enable connectivity, confirm the item lands in a `failed` state with a visible reason and a working Retry button once the backend is back up. Also spot-check Demand (no photos) and GRN (photos + optional linked Demand) the same way.
