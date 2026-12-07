@@ -7,6 +7,9 @@ import { GrnForm, type GrnFormValues } from '@/components/forms/grn-form';
 import { useCreateWorkDoneRequestMutation } from '@/api/workDoneRequestsApi';
 import { useCreateDemandRequestMutation } from '@/api/demandRequestsApi';
 import { useCreateGoodsReceiptMutation } from '@/api/goodsReceiptsApi';
+import { useAppDispatch } from '@/store/hooks';
+import { enqueue } from '@/store/offlineQueueSlice';
+import { useNetworkStatus } from '@/hooks/use-network-status';
 
 export default function NewRequestScreen() {
   const { type } = useLocalSearchParams<{ type: string }>();
@@ -23,19 +26,33 @@ export default function NewRequestScreen() {
 
 function NewWorkDone() {
   const router = useRouter();
+  const dispatch = useAppDispatch();
+  const { isOffline } = useNetworkStatus();
   const [createRequest, { isLoading }] = useCreateWorkDoneRequestMutation();
 
   const handleSubmit = useCallback(
     async (values: WorkDoneFormValues) => {
+      const { pendingPhotos, ...body } = values;
+      if (isOffline) {
+        dispatch(enqueue({
+          requestType: 'work-done',
+          payload: body,
+          pendingPhotos,
+          uploadedPhotoUrls: body.photoUrls,
+        }));
+        router.back();
+        Alert.alert('Queued', 'You’re offline — this Work Done Request will submit automatically once you’re back online.');
+        return;
+      }
       try {
-        await createRequest(values).unwrap();
+        await createRequest(body).unwrap();
         router.back();
         Alert.alert('Submitted', 'Your Work Done Request has been sent for approval.');
       } catch {
         Alert.alert('Could not submit', 'Please check your connection and try again.');
       }
     },
-    [createRequest, router],
+    [createRequest, router, dispatch, isOffline],
   );
 
   return (
@@ -49,10 +66,18 @@ function NewWorkDone() {
 
 function NewDemand() {
   const router = useRouter();
+  const dispatch = useAppDispatch();
+  const { isOffline } = useNetworkStatus();
   const [createRequest, { isLoading }] = useCreateDemandRequestMutation();
 
   const handleSubmit = useCallback(
     async (values: DemandFormValues) => {
+      if (isOffline) {
+        dispatch(enqueue({ requestType: 'demand', payload: values, pendingPhotos: [], uploadedPhotoUrls: [] }));
+        router.back();
+        Alert.alert('Queued', 'You’re offline — this Demand Request will submit automatically once you’re back online.');
+        return;
+      }
       try {
         await createRequest(values).unwrap();
         router.back();
@@ -61,7 +86,7 @@ function NewDemand() {
         Alert.alert('Could not submit', 'Please check your connection and try again.');
       }
     },
-    [createRequest, router],
+    [createRequest, router, dispatch, isOffline],
   );
 
   return (
@@ -75,19 +100,33 @@ function NewDemand() {
 
 function NewGrn() {
   const router = useRouter();
+  const dispatch = useAppDispatch();
+  const { isOffline } = useNetworkStatus();
   const [createRequest, { isLoading }] = useCreateGoodsReceiptMutation();
 
   const handleSubmit = useCallback(
     async (values: GrnFormValues) => {
+      const { pendingPhotos, ...body } = values;
+      if (isOffline) {
+        dispatch(enqueue({
+          requestType: 'grn',
+          payload: body,
+          pendingPhotos,
+          uploadedPhotoUrls: body.photoUrls,
+        }));
+        router.back();
+        Alert.alert('Queued', 'You’re offline — this GRN will submit automatically once you’re back online.');
+        return;
+      }
       try {
-        await createRequest(values).unwrap();
+        await createRequest(body).unwrap();
         router.back();
         Alert.alert('Submitted', 'Your GRN has been sent for approval.');
       } catch {
         Alert.alert('Could not submit', 'Please check your connection and try again.');
       }
     },
-    [createRequest, router],
+    [createRequest, router, dispatch, isOffline],
   );
 
   return (

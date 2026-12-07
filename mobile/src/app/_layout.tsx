@@ -7,6 +7,8 @@ import * as SplashScreen from 'expo-splash-screen';
 import { store } from '@/store/store';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { setCredentials, setBootstrapped } from '@/store/authSlice';
+import { hydrate as hydrateOfflineQueue } from '@/store/offlineQueueSlice';
+import { loadQueuedRequests } from '@/store/offlineQueuePersistence';
 import { loadAuth } from '@/auth/secureStore';
 
 SplashScreen.preventAutoHideAsync();
@@ -17,8 +19,9 @@ function RootNavigator() {
 
   useEffect(() => {
     (async () => {
-      const auth = await loadAuth();
+      const [auth, queuedRequests] = await Promise.all([loadAuth(), loadQueuedRequests()]);
       if (auth) dispatch(setCredentials(auth));
+      dispatch(hydrateOfflineQueue(queuedRequests));
       dispatch(setBootstrapped());
       await SplashScreen.hideAsync();
     })();

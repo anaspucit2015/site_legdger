@@ -3,8 +3,12 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Tex
 import { useRouter } from 'expo-router';
 import { StatusChip } from '@/components/status-chip';
 import { Button } from '@/components/button';
+import { OfflineBanner } from '@/components/offline-banner';
+import { QueuedRequestCard } from '@/components/queued-request-card';
 import { Brand } from '@/constants/theme';
-import { useListMyWorkDoneRequestsQuery } from '@/api/workDoneRequestsApi';
+import { useListMyWorkDoneRequestsQuery, type CreateWorkDoneRequestBody } from '@/api/workDoneRequestsApi';
+import { useAppDispatch, useAppSelector } from '@/store/hooks';
+import { selectOfflineQueueByType, retryItem, removeItem } from '@/store/offlineQueueSlice';
 import type { RequestStatus } from '@/types/requests';
 
 const STATUS_FILTERS: { value: RequestStatus | 'all'; label: string }[] = [
@@ -17,8 +21,10 @@ const STATUS_FILTERS: { value: RequestStatus | 'all'; label: string }[] = [
 
 export default function ContractorWorkDoneScreen() {
   const router = useRouter();
+  const dispatch = useAppDispatch();
   const [statusFilter, setStatusFilter] = useState<RequestStatus | 'all'>('all');
   const { data, isLoading, isFetching, refetch } = useListMyWorkDoneRequestsQuery();
+  const queued = useAppSelector(selectOfflineQueueByType('work-done'));
 
   const rows = useMemo(() => {
     const all = [...(data ?? [])].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
@@ -27,9 +33,24 @@ export default function ContractorWorkDoneScreen() {
 
   return (
     <View style={styles.container}>
+      <OfflineBanner />
       <View style={styles.header}>
         <Button title="+ New Work Done Request" onPress={() => router.push('/request/work-done/new')} />
       </View>
+
+      {queued.length > 0 && (
+        <View style={styles.queuedSection}>
+          {queued.map((item) => (
+            <QueuedRequestCard
+              key={item.id}
+              title={(item.payload as CreateWorkDoneRequestBody).description}
+              item={item}
+              onRetry={() => dispatch(retryItem(item.id))}
+              onDelete={() => dispatch(removeItem(item.id))}
+            />
+          ))}
+        </View>
+      )}
 
       <View style={styles.filters}>
         {STATUS_FILTERS.map((f) => (
@@ -77,6 +98,7 @@ export default function ContractorWorkDoneScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Brand.paper },
   header: { paddingHorizontal: 16, paddingTop: 16 },
+  queuedSection: { paddingHorizontal: 16, paddingTop: 12 },
   filters: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4, flexWrap: 'wrap' },
   filterChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: Brand.white, borderWidth: 1, borderColor: Brand.border },
   filterChipActive: { backgroundColor: Brand.navy, borderColor: Brand.navy },

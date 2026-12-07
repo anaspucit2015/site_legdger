@@ -16,6 +16,8 @@ export interface WorkDoneFormValues {
   rate: string;
   amount: string;
   photoUrls: string[];
+  // Photos picked while offline, not yet uploaded — see photo-picker.tsx.
+  pendingPhotos: { localUri: string; fileName: string; fileType: string }[];
 }
 
 export function WorkDoneRequestForm({
@@ -26,7 +28,7 @@ export function WorkDoneRequestForm({
   onSubmit,
 }: {
   mode: 'create' | 'edit' | 'resubmit';
-  initial?: { siteName: string } & WorkDoneFormValues;
+  initial?: { siteName: string } & Omit<WorkDoneFormValues, 'pendingPhotos'>;
   submitting: boolean;
   submitLabel: string;
   onSubmit: (values: WorkDoneFormValues) => void;
@@ -40,6 +42,7 @@ export function WorkDoneRequestForm({
   const [rate, setRate] = useState(initial?.rate ?? '');
   const [amount, setAmount] = useState(initial?.amount ?? '');
   const [photoUrls, setPhotoUrls] = useState<string[]>(initial?.photoUrls ?? []);
+  const [pendingPhotos, setPendingPhotos] = useState<WorkDoneFormValues['pendingPhotos']>([]);
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -57,7 +60,7 @@ export function WorkDoneRequestForm({
 
   function handleSubmit() {
     if (!validate()) return;
-    onSubmit({ siteId, description: description.trim(), quantity, unit: unit.trim(), rate, amount, photoUrls });
+    onSubmit({ siteId, description: description.trim(), quantity, unit: unit.trim(), rate, amount, photoUrls, pendingPhotos });
   }
 
   return (
@@ -132,6 +135,7 @@ export function WorkDoneRequestForm({
         initialUrls={initial?.photoUrls}
         onChange={setPhotoUrls}
         onUploadingChange={setUploadingPhotos}
+        onPendingChange={setPendingPhotos}
       />
 
       <Button

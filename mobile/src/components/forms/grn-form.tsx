@@ -17,6 +17,8 @@ export interface GrnFormValues {
   lineItems: LineItem[];
   photoUrls: string[];
   notes?: string;
+  // Photos picked while offline, not yet uploaded — see photo-picker.tsx.
+  pendingPhotos: { localUri: string; fileName: string; fileType: string }[];
 }
 
 export function GrnForm({
@@ -27,7 +29,7 @@ export function GrnForm({
   onSubmit,
 }: {
   mode: 'create' | 'edit' | 'resubmit';
-  initial?: { siteName: string } & GrnFormValues;
+  initial?: { siteName: string } & Omit<GrnFormValues, 'pendingPhotos'>;
   submitting: boolean;
   submitLabel: string;
   onSubmit: (values: GrnFormValues) => void;
@@ -38,6 +40,7 @@ export function GrnForm({
   const [demandRequestId, setDemandRequestId] = useState<string>(initial?.demandRequestId ?? '');
   const [lineItems, setLineItems] = useState<LineItem[]>(initial?.lineItems ?? [{ item: '', quantity: '', unit: '' }]);
   const [photoUrls, setPhotoUrls] = useState<string[]>(initial?.photoUrls ?? []);
+  const [pendingPhotos, setPendingPhotos] = useState<GrnFormValues['pendingPhotos']>([]);
   const [notes, setNotes] = useState(initial?.notes ?? '');
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -95,6 +98,7 @@ export function GrnForm({
       demandRequestId: demandRequestId || undefined,
       lineItems: lineItems.map((li) => ({ item: li.item.trim(), quantity: li.quantity, unit: li.unit.trim() })),
       photoUrls,
+      pendingPhotos,
       notes: notes.trim() || undefined,
     });
   }
@@ -142,6 +146,7 @@ export function GrnForm({
         initialUrls={initial?.photoUrls}
         onChange={setPhotoUrls}
         onUploadingChange={setUploadingPhotos}
+        onPendingChange={setPendingPhotos}
       />
 
       <TextField label="Notes (optional)" placeholder="Anything the supervisor should know" value={notes} onChangeText={setNotes} multiline />

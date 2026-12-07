@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { usePhotoUpload } from '@/hooks/use-photo-upload';
+import { usePhotoUpload, type PendingPhoto } from '@/hooks/use-photo-upload';
 import { Brand } from '@/constants/theme';
 
 export function PhotoPicker({
@@ -8,13 +8,19 @@ export function PhotoPicker({
   initialUrls = [],
   onChange,
   onUploadingChange,
+  onPendingChange,
 }: {
   label: string;
   initialUrls?: string[];
   onChange: (objectUrls: string[]) => void;
   onUploadingChange?: (uploading: boolean) => void;
+  // Photos picked while offline — not yet uploaded. The offline sync engine
+  // uploads these at sync time; the form must carry them through to the
+  // queued payload rather than silently dropping them (objectUrls only ever
+  // contains already-uploaded photos).
+  onPendingChange?: (pending: Pick<PendingPhoto, 'localUri' | 'fileName' | 'fileType'>[]) => void;
 }) {
-  const { photos, pickFromLibrary, takePhoto, removePhoto, objectUrls, isUploading } = usePhotoUpload(initialUrls);
+  const { photos, pickFromLibrary, takePhoto, removePhoto, objectUrls, isUploading, pendingPhotos } = usePhotoUpload(initialUrls);
 
   const lastUrls = useRef<string>('');
   useEffect(() => {
@@ -28,6 +34,15 @@ export function PhotoPicker({
   useEffect(() => {
     onUploadingChange?.(isUploading);
   }, [isUploading, onUploadingChange]);
+
+  const lastPending = useRef<string>('');
+  useEffect(() => {
+    const key = pendingPhotos.map((p) => p.localUri).join(',');
+    if (key !== lastPending.current) {
+      lastPending.current = key;
+      onPendingChange?.(pendingPhotos);
+    }
+  }, [pendingPhotos, onPendingChange]);
 
   return (
     <View style={styles.container}>
@@ -46,6 +61,11 @@ export function PhotoPicker({
               {p.error && (
                 <View style={[styles.overlay, styles.errorOverlay]}>
                   <Text style={styles.errorText}>!</Text>
+                </View>
+              )}
+              {p.pendingOffline && (
+                <View style={styles.pendingBadge}>
+                  <Text style={styles.pendingText}>Will upload later</Text>
                 </View>
               )}
               <Pressable style={styles.removeBtn} onPress={() => removePhoto(p.localUri)}>
@@ -84,6 +104,18 @@ const styles = StyleSheet.create({
   },
   errorOverlay: { backgroundColor: 'rgba(196,82,46,0.7)' },
   errorText: { color: Brand.white, fontWeight: '700', fontSize: 18 },
+  pendingBadge: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    paddingVertical: 3,
+    borderBottomLeftRadius: 10,
+    borderBottomRightRadius: 10,
+    backgroundColor: 'rgba(27,58,92,0.75)',
+    alignItems: 'center',
+  },
+  pendingText: { color: Brand.white, fontSize: 9, fontWeight: '600' },
   removeBtn: {
     position: 'absolute',
     top: -6,

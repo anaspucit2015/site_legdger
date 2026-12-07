@@ -1,22 +1,34 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
-import * as FileSystem from 'expo-file-system/legacy';
 import { useGetPresignedUrlMutation } from '@/api/uploadsApi';
+import { useNetworkStatus } from './use-network-status';
+import { uploadPhotoToR2, guessMimeType } from '@/lib/uploadPhoto';
 
 export interface PendingPhoto {
   localUri: string;
   objectUrl: string | null;
+  fileName: string;
+  fileType: string;
   uploading: boolean;
+  // true once picked while offline — still needs an upload, but this isn't
+  // an error state, just "not yet attempted."
+  pendingOffline: boolean;
   error: string | null;
 }
 
 // Uploads go straight from the device to R2 via the existing presigned-URL
 // flow — the backend never sees the bytes, only the resulting objectUrl.
+// While offline, a photo is kept local-only (pendingOffline: true) instead of
+// attempting (and failing) the upload — the offline sync engine uploads it
+// later, at submit-sync time, via the same uploadPhotoToR2 helper.
 export function usePhotoUpload(initialUrls: string[] = []) {
   const [photos, setPhotos] = useState<PendingPhoto[]>(
-    initialUrls.map((url) => ({ localUri: url, objectUrl: url, uploading: false, error: null })),
+    initialUrls.map((url) => ({
+      localUri: url, objectUrl: url, fileName: '', fileType: '', uploading: false, pendingOffline: false, error: null,
+    })),
   );
   const [getPresignedUrl] = useGetPresignedUrlMutation();
+  const { isOffline } = useNetworkStatus();
 
   const uploadOne = useCallback(
     async (asset: ImagePicker.ImagePickerAsset) => {
@@ -24,23 +36,21 @@ export function usePhotoUpload(initialUrls: string[] = []) {
       const fileType = asset.mimeType ?? guessMimeType(localUri);
       const fileName = asset.fileName ?? localUri.split('/').pop() ?? 'photo.jpg';
 
-      setPhotos((prev) => [...prev, { localUri, objectUrl: null, uploading: true, error: null }]);
+      if (isOffline) {
+        setPhotos((prev) => [
+          ...prev,
+          { localUri, objectUrl: null, fileName, fileType, uploading: false, pendingOffline: true, error: null },
+        ]);
+        return;
+      }
+
+      setPhotos((prev) => [
+        ...prev,
+        { localUri, objectUrl: null, fileName, fileType, uploading: true, pendingOffline: false, error: null },
+      ]);
 
       try {
-        const { presignedUrl, objectUrl } = await getPresignedUrl({ fileName, fileType }).unwrap();
-
-        // Upload straight from disk via the native file-system module rather
-        // than fetch(localUri).blob() — on-device, that fetch has been
-        // observed silently resolving to something other than the photo's
-        // real bytes (no network error, just wrong content), corrupting the
-        // upload without ever tripping the error path below.
-        const result = await FileSystem.uploadAsync(presignedUrl, localUri, {
-          httpMethod: 'PUT',
-          uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
-          headers: { 'Content-Type': fileType },
-        });
-        if (result.status < 200 || result.status >= 300) throw new Error('Upload failed');
-
+        const objectUrl = await uploadPhotoToR2(getPresignedUrl, { localUri, fileName, fileType });
         setPhotos((prev) =>
           prev.map((p) => (p.localUri === localUri ? { ...p, objectUrl, uploading: false } : p)),
         );
@@ -50,7 +60,7 @@ export function usePhotoUpload(initialUrls: string[] = []) {
         );
       }
     },
-    [getPresignedUrl],
+    [getPresignedUrl, isOffline],
   );
 
   const pickFromLibrary = useCallback(async () => {
@@ -75,12 +85,10 @@ export function usePhotoUpload(initialUrls: string[] = []) {
 
   const objectUrls = photos.flatMap((p) => (p.objectUrl ? [p.objectUrl] : []));
   const isUploading = photos.some((p) => p.uploading);
+  const pendingPhotos = useMemo(
+    () => photos.filter((p) => p.pendingOffline).map((p) => ({ localUri: p.localUri, fileName: p.fileName, fileType: p.fileType })),
+    [photos],
+  );
 
-  return { photos, pickFromLibrary, takePhoto, removePhoto, objectUrls, isUploading };
-}
-
-function guessMimeType(uri: string): string {
-  if (uri.endsWith('.png')) return 'image/png';
-  if (uri.endsWith('.webp')) return 'image/webp';
-  return 'image/jpeg';
+  return { photos, pickFromLibrary, takePhoto, removePhoto, objectUrls, isUploading, pendingPhotos };
 }
