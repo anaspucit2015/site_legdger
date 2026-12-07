@@ -7,7 +7,7 @@
 
 Phases 1-4 are all **committed and pushed** to `feature/mobile` (`0aa48ea`), migration applied, hands-on tested by you on a device. **Not deployed** (mobile is never deployed to Render/Vercel — see "What goes to production" below; this just means no EAS build yet, which is Phase 8).
 
-Phase 5 (web admin/accountant/supervisor screens) and both of Phase 6's backend slices — slice 1 (ContractorBill generation + approve/void/amount-edit) and slice 2 (contractor payments/advances: give-advance, apply-advance, pay, reverse, transactions ledger, statement) — are built, migrated to the shared staging/local-dev DB, end-to-end tested, and **committed**. See the Phase 6 log entries below for full detail. **Start here next session:** the one remaining piece of Phase 6 — web screens for contractor balance/bills/payments (mirroring `admin/balance/vendor`/`admin/payments`); nothing backend-side is still needed for it.
+Phase 5 and Phase 6 (both backend slices plus the web screens — Contractor Bills and Contractor Payments) are built and **committed**. Phase 6 is now functionally complete end-to-end (bill generation → approve/void/amount-edit → advances/payments, all with a web UI). **Start here next session:** Phase 7 (offline support for the mobile forms) or Phase 8 (Android build) — or any follow-up from your own click-through of the Phase 6 screens (not yet browser-tested this session, see the Phase 6 web-screens log entry).
 
 Open items, not blocking Phase 6:
 1. **Contractor's "My Requests" tab is now redundant** (flagged 2026-12-04, not acted on) — since the Phase 4 follow-up restructuring gave each of the Work Done/Demand/GRN tabs its own filtered list, "My Requests" just duplicates that combined across types. Left in place; remove if/when you confirm you don't want it.
@@ -85,7 +85,7 @@ Commit scoping, effective 2026-12-01: every commit stays within exactly one of `
 | 3 | Contractor screens: three forms with photos, my requests with status, resubmit | DONE — awaiting review |
 | 4 | Supervisor screens: pending list, inspection notes and photos, approve / modify / reject | DONE — committed & pushed |
 | 5 | Web (admin/accountant/supervisor): create contractor, assign sites, review (approve/modify/reject) Work Done/Demand/GRN requests — scope expanded 2026-12-07 | DONE — committed |
-| 6 | Auto-generated contractor bill on approved work, balance and payments through a new vendor-style ledger, web screens for contractors | Backend DONE — committed, both migrations applied (bill generation + approve/void/amount-edit; give/apply advance, pay, reverse, ledger, statement). Web screens not started |
+| 6 | Auto-generated contractor bill on approved work, balance and payments through a new vendor-style ledger, web screens for contractors | DONE — committed, backend + web screens, both migrations applied |
 | 7 | Offline support for the forms | NOT STARTED |
 | 8 | Android build (EAS APK) and distribution | NOT STARTED |
 
@@ -398,4 +398,25 @@ Mirrors `VendorsService`/`VendorsController` (`backend/src/vendors/`) as closely
 
 **Found, not fixed (matches an existing Vendor limitation, your call to leave it):** `getStatement`'s `reconciliationOk` check doesn't account for `REVERSAL` transactions — after voiding a bill, the stored balance is correct but the computed-vs-stored reconciliation flag reads `false`. Confirmed `VendorsService.getStatement` has the exact same gap (never subtracts `REVERSAL` from its debit total either), so this isn't a new bug, it's an inherited, pre-existing limitation of the pattern you asked me to mirror. You chose to leave both as-is rather than fix either.
 
-**Not done, by design:** contractor self-service balance/statement viewing (mobile or web) — Vendor's financial endpoints are admin/accountant-only because vendors don't log in; contractors do, so this is a real product question for later, not decided here. Web screens for any of this — the one remaining piece of Phase 6.
+**Not done, by design:** contractor self-service balance/statement viewing (mobile or web) — Vendor's financial endpoints are admin/accountant-only because vendors don't log in; contractors do, so this is a real product question for later, not decided here.
+
+### Phase 6 — web screens (Contractor Bills + Contractor Payments) — DONE (2026-12-08), committed (`6b4c214`)
+
+Closes out Phase 6 end-to-end — every backend endpoint from both slices now has a web UI, built mirroring the Vendor equivalents (`components/vendor-payments-page.tsx`, `admin/vendors/page.tsx`'s row actions) as closely as possible, per your direction. `npm run build` passes (frontend type-checks all pages, 4 new routes render), confirmed via curl that all four new routes return `200` against the running dev server. **Not click-tested in a browser this session** (same Claude-in-Chrome gap as Phase 5) — worth a hands-on pass before calling this fully done.
+
+Two things you decided this round, not assumed:
+- Skip Vendor's redundant second read-only `[id]/ledger` page — one combined Contractor Payments page (balance cards + ledger + actions together) is enough; add a "Payments" link on each Contractors-list row instead, preselecting that contractor via `?contractorId=`.
+- Also build the Contractor Bills list page in this same round — slice 1's approve/void/amount-edit endpoints had no UI until now.
+
+**New API code** (`frontend/lib/api/`):
+- `contractorsApi.ts` extended with `ContractorTransaction`/`ContractorTransactionLedger`/`ContractorStatement` types (trimmed `VendorTransaction`-equivalents — no `invoiceReferenceNote`, no `INVOICE_APPROVED`) and `giveContractorAdvance`/`applyContractorAdvance`/`payContractor`/`reverseContractorTransaction`/`getContractorTransactions`/`getContractorStatement`. `CreateContractorBody` gained `currentBalance?` (wired to the opening-balance field added to the backend in slice 2).
+- `contractorBillsApi.ts` (new file) — `getContractorBills`/`getContractorBill`/`approveContractorBill`/`voidContractorBill`/`updateContractorBillAmount` against the slice-1 endpoints, which had no frontend consumer at all before this.
+- `baseApi.ts` gained `'ContractorBillRecord'` and `'ContractorTransaction'` tag types (`'ContractorBill'` wasn't reused as a tag name to avoid confusion with the existing unused `'Contractor'` tag).
+
+**New pages**:
+- `components/contractor-bills-page.tsx` + thin wrappers `app/(dashboard)/{admin,accountant}/contractor-bills/page.tsx` — status chips (All/Pending/Approved/Voided, default Pending) + contractor filter, table, and a 3-mode detail modal (view with Approve/Edit-Amount/Void buttons depending on status, edit-amount form, void-reason form) — mirrors the `WorkDoneDetailModal` mode pattern from Phase 5.
+- `components/contractor-payments-page.tsx` + thin wrappers `app/(dashboard)/{admin,accountant}/contractor-payments/page.tsx` (wrapped in `<Suspense>` — the page reads an optional `?contractorId=` via `useSearchParams`, a new pattern for this codebase, required by Next.js for any `useSearchParams` usage) — near-identical to `vendor-payments-page.tsx`: balance cards, Give Advance/Apply Advance/Pay/Reverse actions (same visibility conditions as Vendor), ledger table, and all four modals, with the Pay form missing the vendor-only `invoiceReferenceNote` field.
+- `admin/contractors/page.tsx`: added a "Payments" link per row (→ `/admin/contractor-payments?contractorId=`, same `<Link><Button></Button></Link>` pattern as Vendor's "Ledger" link) and an "Opening Balance (PKR) — optional" field in the Add Contractor form.
+- `app/(dashboard)/layout.tsx`: added **Contractor Bills** and **Contractor Payments** flat links to both `admin` and `accountant` nav arrays, right after Site Assignments.
+
+**Not done, by design:** no changes to `vendors`/`bills` modules, `vendor-payments-page.tsx`, `admin/payments/page.tsx`, or the Vendor ledger page — all new, parallel code. No contractor self-service view (see above). No Lifetime Activity-style balance-report page for contractors — the combined Payments page's balance cards already cover that; a second page would just duplicate it.
