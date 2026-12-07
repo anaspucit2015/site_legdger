@@ -34,8 +34,9 @@ export class UsersController {
     @Query('limit') limit?: string,
     @Query('status') status?: string,
     @Query('search') search?: string,
+    @Query('role') role?: string,
   ) {
-    return this.usersService.findAll(Number(page) || 1, Number(limit) || 20, status, search);
+    return this.usersService.findAll(Number(page) || 1, Number(limit) || 20, status, search, role);
   }
 
   @Roles('admin', 'accountant')
