@@ -9,8 +9,31 @@ import { BillsModule } from './bills/bills.module';
 import { ReportsModule } from './reports/reports.module';
 import { UploadsModule } from './uploads/uploads.module';
 import { VendorsModule } from './vendors/vendors.module';
+import { ContractorsModule } from './contractors/contractors.module';
+import { SiteAssignmentsModule } from './site-assignments/site-assignments.module';
+import { WorkDoneRequestsModule } from './work-done-requests/work-done-requests.module';
+import { DemandRequestsModule } from './demand-requests/demand-requests.module';
+import { GoodsReceiptsModule } from './goods-receipts/goods-receipts.module';
+import { ContractorBillsModule } from './contractor-bills/contractor-bills.module';
 
 @Module({
-  imports: [PrismaModule, AuthModule, UsersModule, SitesModule, TasksModule, InvoicesModule, BillsModule, ReportsModule, UploadsModule, VendorsModule],
+  imports: [
+    PrismaModule,
+    AuthModule,
+    UsersModule,
+    SitesModule,
+    TasksModule,
+    InvoicesModule,
+    BillsModule,
+    ReportsModule,
+    UploadsModule,
+    VendorsModule,
+    ContractorsModule,
+    SiteAssignmentsModule,
+    WorkDoneRequestsModule,
+    DemandRequestsModule,
+    GoodsReceiptsModule,
+    ContractorBillsModule,
+  ],
 })
 export class AppModule {}
