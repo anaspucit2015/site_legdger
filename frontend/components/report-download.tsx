@@ -4,10 +4,11 @@ import { Download, X } from 'lucide-react';
 import { useGetActiveSitesQuery } from '@/lib/api/sitesApi';
 import { Button, PageHeader, Select } from '@/components/ui';
 import { getToken } from '@/lib/auth';
+import { DatePreset, DATE_PRESETS, getPresetDateRange } from '@/lib/report-date-presets';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 
-function ClearableSelect({
+export function ClearableSelect({
   label, value, onChange, options, placeholder, loading,
 }: {
   label: string; value: string; onChange: (v: string) => void;
@@ -41,30 +42,6 @@ function ClearableSelect({
 }
 
 type Person = { id: string; name: string };
-type Preset = 'daily' | 'weekly' | 'monthly' | 'custom';
-
-const PRESETS: { value: Preset; label: string }[] = [
-  { value: 'daily',   label: 'Today'        },
-  { value: 'weekly',  label: 'This Week'    },
-  { value: 'monthly', label: 'This Month'   },
-  { value: 'custom',  label: 'Custom Range' },
-];
-
-function getPresetRange(preset: Preset): { from: string; to: string } {
-  const now   = new Date();
-  const toStr = now.toISOString().slice(0, 10);
-  if (preset === 'daily')   return { from: toStr, to: toStr };
-  if (preset === 'weekly') {
-    const monday = new Date(now);
-    monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
-    return { from: monday.toISOString().slice(0, 10), to: toStr };
-  }
-  if (preset === 'monthly') {
-    const from = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
-    return { from, to: toStr };
-  }
-  return { from: '', to: '' };
-}
 
 export function ReportDownload() {
   const { data: sites = [] } = useGetActiveSitesQuery();
@@ -77,7 +54,7 @@ export function ReportDownload() {
   const [supervisors,   setSupervisors]   = useState<Person[]>([]);
   const [loadingVendors,      setLoadingVendors]      = useState(false);
   const [loadingSupervisors,  setLoadingSupervisors]  = useState(false);
-  const [preset,        setPreset]        = useState<Preset>('monthly');
+  const [preset,        setPreset]        = useState<DatePreset>('monthly');
   const [dateFrom,      setDateFrom]      = useState('');
   const [dateTo,        setDateTo]        = useState('');
   const [downloading,   setDownloading]   = useState(false);
@@ -85,7 +62,7 @@ export function ReportDownload() {
 
   useEffect(() => {
     if (preset !== 'custom') {
-      const { from, to } = getPresetRange(preset);
+      const { from, to } = getPresetDateRange(preset);
       setDateFrom(from);
       setDateTo(to);
     }
@@ -175,7 +152,7 @@ export function ReportDownload() {
   return (
     <div>
       <PageHeader
-        title="Reports"
+        title="Combined Report"
         subtitle="Filter and download a combined bills & invoices report as Excel"
       />
 
@@ -232,7 +209,7 @@ export function ReportDownload() {
               Date Range
             </p>
             <div className="flex gap-2 flex-wrap mb-4">
-              {PRESETS.map((p) => (
+              {DATE_PRESETS.map((p) => (
                 <button
                   key={p.value}
                   type="button"

@@ -65,9 +65,9 @@ export function VendorPaymentsPage() {
   const [page, setPage] = useState(1);
 
   const { data: activeVendors = [] } = useGetActiveVendorsQuery();
-  const { data, isLoading } = useGetVendorTransactionsQuery(
+  const { data, isFetching: isLoading } = useGetVendorTransactionsQuery(
     { id: selectedVendorId, page },
-    { skip: !selectedVendorId },
+    { skip: !selectedVendorId, refetchOnMountOrArgChange: true },
   );
   const { data: statement } = useGetVendorStatementQuery(
     selectedVendorId,
@@ -181,124 +181,128 @@ export function VendorPaymentsPage() {
 
       {selectedVendorId && (
         <>
-          {/* Balance cards + action buttons */}
-          <div className="flex items-start gap-4 mb-6">
-            <div className="grid grid-cols-4 gap-4 flex-1">
-              {[
-                { label: 'Outstanding Balance', value: outstanding, color: outstanding > 0 ? 'var(--rust)' : 'var(--navy)' },
-                { label: 'Advance Balance',     value: advance,     color: advance > 0 ? '#1e6e49' : 'var(--navy)' },
-                { label: 'Net Payable',         value: net,         color: net > 0 ? 'var(--rust)' : net < 0 ? '#1e6e49' : 'var(--navy)' },
-                { label: 'Total Paid',          value: statement?.totalVendorPayments ?? 0, color: '#1b3a7a' },
-              ].map(({ label, value, color }) => (
-                <div
-                  key={label}
-                  className="rounded-xl p-4"
-                  style={{ background: 'white', border: '1px solid var(--border)' }}
-                >
-                  <p className="text-xs mb-1" style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-body)' }}>{label}</p>
-                  <p className="text-xl font-semibold font-ledger" style={{ color }}>
-                    {value < 0 ? `−${fmt(Math.abs(value))}` : fmt(value)}
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            {/* Action buttons — same conditions as vendor list */}
-            <div className="flex flex-col gap-2 shrink-0 pt-1">
-              {outstanding > 0 && (
-                <Button
-                  variant="primary"
-                  onClick={() => { setPayOpen(true); setPayForm({ amount: '', paymentMethod: '', paymentRef: '', invoiceReferenceNote: '', notes: '' }); }}
-                >
-                  Pay Vendor
-                </Button>
-              )}
-              {outstanding === 0 && (
-                <Button
-                  variant="outline"
-                  style={{ borderColor: '#1e6e49', color: '#1e6e49' }}
-                  onClick={() => { setAdvanceOpen(true); setAdvanceForm({ amount: '', notes: '' }); }}
-                >
-                  Give Advance
-                </Button>
-              )}
-              {advance > 0 && outstanding > 0 && (
-                <Button
-                  variant="outline"
-                  onClick={() => { setApplyAdvanceOpen(true); setApplyAdvanceForm({ amount: '', notes: '' }); }}
-                >
-                  Apply Advance
-                </Button>
-              )}
-            </div>
-          </div>
-
-          {/* Transaction ledger */}
           {isLoading ? (
             <TableLoading />
-          ) : transactions.length === 0 ? (
-            <TableEmpty message="No transactions yet." />
           ) : (
-            <Table>
-              <THead>
-                <tr>
-                  <Th>Date</Th>
-                  <Th>Type</Th>
-                  <Th>Amount</Th>
-                  <Th>Performed By</Th>
-                  <Th right />
-                </tr>
-              </THead>
-              <TBody>
-                {transactions.map((txn) => {
-                  const typeStyle       = TYPE_COLORS[txn.type] ?? { bg: '#f2f2f2', color: '#888' };
-                  const alreadyReversed = (txn.reversedBy?.length ?? 0) > 0;
-                  const isReversal      = txn.type === 'REVERSAL';
+            <>
+              {/* Balance cards + action buttons */}
+              <div className="flex items-start gap-4 mb-6">
+                <div className="grid grid-cols-4 gap-4 flex-1">
+                  {[
+                    { label: 'Outstanding Balance', value: outstanding, color: outstanding > 0 ? 'var(--rust)' : 'var(--navy)' },
+                    { label: 'Advance Balance',     value: advance,     color: advance > 0 ? '#1e6e49' : 'var(--navy)' },
+                    { label: 'Net Payable',         value: net,         color: net > 0 ? 'var(--rust)' : net < 0 ? '#1e6e49' : 'var(--navy)' },
+                    { label: 'Total Paid',          value: statement?.totalVendorPayments ?? 0, color: '#1b3a7a' },
+                  ].map(({ label, value, color }) => (
+                    <div
+                      key={label}
+                      className="rounded-xl p-4"
+                      style={{ background: 'white', border: '1px solid var(--border)' }}
+                    >
+                      <p className="text-xs mb-1" style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-body)' }}>{label}</p>
+                      <p className="text-xl font-semibold font-ledger" style={{ color }}>
+                        {value < 0 ? `−${fmt(Math.abs(value))}` : fmt(value)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
 
-                  return (
-                    <Tr key={txn.id}>
-                      <Td muted>{new Date(txn.createdAt).toLocaleDateString()}</Td>
-                      <Td>
-                        <span
-                          className="inline-flex px-2 py-0.5 rounded-full text-xs font-semibold"
-                          style={{ background: typeStyle.bg, color: typeStyle.color, whiteSpace: 'nowrap', fontSize: 11 }}
-                        >
-                          {TYPE_LABELS[txn.type] ?? txn.type}
-                        </span>
-                        {alreadyReversed && (
-                          <p className="text-xs mt-0.5" style={{ color: '#9b1c1c' }}>reversed</p>
-                        )}
-                      </Td>
-                      <Td mono bold>
-                        <span style={{ color: isReversal ? '#9b1c1c' : undefined }}>
-                          {isReversal ? `−${fmt(Number(txn.amount))}` : fmt(Number(txn.amount))}
-                        </span>
-                      </Td>
-                      <Td muted>{txn.performedBy?.name ?? '—'}</Td>
-                      <Td right>
-                        <div className="flex gap-2 justify-end">
-                          <Button size="sm" variant="ghost" onClick={() => setViewTarget(txn)}>
-                            <Eye size={13} /> View
-                          </Button>
-                          {!isReversal && !alreadyReversed && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => { setReverseTarget(txn); setReverseReason(''); }}
-                              style={{ color: 'var(--rust)' }}
+                {/* Action buttons — same conditions as vendor list */}
+                <div className="flex flex-col gap-2 shrink-0 pt-1">
+                  {outstanding > 0 && (
+                    <Button
+                      variant="primary"
+                      onClick={() => { setPayOpen(true); setPayForm({ amount: '', paymentMethod: '', paymentRef: '', invoiceReferenceNote: '', notes: '' }); }}
+                    >
+                      Pay Vendor
+                    </Button>
+                  )}
+                  {outstanding === 0 && (
+                    <Button
+                      variant="outline"
+                      style={{ borderColor: '#1e6e49', color: '#1e6e49' }}
+                      onClick={() => { setAdvanceOpen(true); setAdvanceForm({ amount: '', notes: '' }); }}
+                    >
+                      Give Advance
+                    </Button>
+                  )}
+                  {advance > 0 && outstanding > 0 && (
+                    <Button
+                      variant="outline"
+                      onClick={() => { setApplyAdvanceOpen(true); setApplyAdvanceForm({ amount: '', notes: '' }); }}
+                    >
+                      Apply Advance
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              {/* Transaction ledger */}
+              {transactions.length === 0 ? (
+                <TableEmpty message="No transactions yet." />
+              ) : (
+                <Table>
+                  <THead>
+                    <tr>
+                      <Th>Date</Th>
+                      <Th>Type</Th>
+                      <Th>Amount</Th>
+                      <Th>Performed By</Th>
+                      <Th right />
+                    </tr>
+                  </THead>
+                  <TBody>
+                    {transactions.map((txn) => {
+                      const typeStyle       = TYPE_COLORS[txn.type] ?? { bg: '#f2f2f2', color: '#888' };
+                      const alreadyReversed = (txn.reversedBy?.length ?? 0) > 0;
+                      const isReversal      = txn.type === 'REVERSAL';
+
+                      return (
+                        <Tr key={txn.id}>
+                          <Td muted>{new Date(txn.createdAt).toLocaleDateString()}</Td>
+                          <Td>
+                            <span
+                              className="inline-flex px-2 py-0.5 rounded-full text-xs font-semibold"
+                              style={{ background: typeStyle.bg, color: typeStyle.color, whiteSpace: 'nowrap', fontSize: 11 }}
                             >
-                              <RotateCcw size={12} /> Reverse
-                            </Button>
-                          )}
-                        </div>
-                      </Td>
-                    </Tr>
-                  );
-                })}
-              </TBody>
-            </Table>
+                              {TYPE_LABELS[txn.type] ?? txn.type}
+                            </span>
+                            {alreadyReversed && (
+                              <p className="text-xs mt-0.5" style={{ color: '#9b1c1c' }}>reversed</p>
+                            )}
+                          </Td>
+                          <Td mono bold>
+                            <span style={{ color: isReversal ? '#9b1c1c' : undefined }}>
+                              {isReversal ? `−${fmt(Number(txn.amount))}` : fmt(Number(txn.amount))}
+                            </span>
+                          </Td>
+                          <Td muted>{txn.performedBy?.name ?? '—'}</Td>
+                          <Td right>
+                            <div className="flex gap-2 justify-end">
+                              <Button size="sm" variant="ghost" onClick={() => setViewTarget(txn)}>
+                                <Eye size={13} /> View
+                              </Button>
+                              {!isReversal && !alreadyReversed && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => { setReverseTarget(txn); setReverseReason(''); }}
+                                  style={{ color: 'var(--rust)' }}
+                                >
+                                  <RotateCcw size={12} /> Reverse
+                                </Button>
+                              )}
+                            </div>
+                          </Td>
+                        </Tr>
+                      );
+                    })}
+                  </TBody>
+                </Table>
+              )}
+              <Pagination page={page} total={total} limit={20} onChange={setPage} />
+            </>
           )}
-          <Pagination page={page} total={total} limit={20} onChange={setPage} />
         </>
       )}
 
