@@ -79,6 +79,29 @@ export class ReportsController {
     res.send(buffer);
   }
 
+  @Get('vendor-payments')
+  async getVendorPaymentsReport(
+    @Query('dateFrom') dateFrom: string | undefined,
+    @Query('dateTo')   dateTo:   string | undefined,
+    @Query('vendorId') vendorId: string | undefined,
+  ) {
+    return this.reportsService.getVendorPaymentsReport({ dateFrom, dateTo, vendorId });
+  }
+
+  @Get('vendor-payments/export')
+  async downloadVendorPaymentsReport(
+    @Query('dateFrom') dateFrom: string | undefined,
+    @Query('dateTo')   dateTo:   string | undefined,
+    @Query('vendorId') vendorId: string | undefined,
+    @Res() res: Response,
+  ) {
+    const buffer = await this.reportsService.generateVendorPaymentsExcelReport({ dateFrom, dateTo, vendorId });
+    const filename = `vendor-payments-report-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(buffer);
+  }
+
   @Get('bills')
   async downloadBillReport(
     @Query('siteId')        siteId:        string | undefined,

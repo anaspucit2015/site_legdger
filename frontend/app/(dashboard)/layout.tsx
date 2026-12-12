@@ -64,7 +64,13 @@ const navByRole: Record<string, NavEntry[]> = {
       ],
     },
     { type: 'link', label: 'Payments', href: '/admin/payments', icon: CreditCard  },
-    { type: 'link', label: 'Reports',  href: '/admin/reports',  icon: BarChart2   },
+    {
+      type: 'group', label: 'Reports', href: '/admin/reports', icon: BarChart2,
+      children: [
+        { label: 'Combined Report', href: '/admin/reports',                 icon: BarChart2 },
+        { label: 'Vendor Payments', href: '/admin/reports/vendor-payments', icon: Wallet    },
+      ],
+    },
   ],
   site_supervisor: [
     {
@@ -133,7 +139,13 @@ const navByRole: Record<string, NavEntry[]> = {
       ],
     },
     { type: 'link', label: 'Payments', href: '/accountant/payments', icon: CreditCard },
-    { type: 'link', label: 'Reports',  href: '/accountant/reports',  icon: BarChart2  },
+    {
+      type: 'group', label: 'Reports', href: '/accountant/reports', icon: BarChart2,
+      children: [
+        { label: 'Combined Report', href: '/accountant/reports',                 icon: BarChart2 },
+        { label: 'Vendor Payments', href: '/accountant/reports/vendor-payments', icon: Wallet    },
+      ],
+    },
   ],
 };
 
@@ -183,7 +195,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
 
           {/* Nav items */}
-          <nav className="flex-1 px-3 py-4 space-y-0.5">
+          <nav className="flex-1 min-h-0 overflow-y-auto px-3 py-4 space-y-0.5">
             {nav.map((entry) => {
               if (entry.type === 'link') {
                 const active = pathname === entry.href;
@@ -273,7 +285,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
           {/* User footer */}
           <div
-            className="px-3 pt-3 pb-4"
+            className="shrink-0 px-3 pt-3 pb-4"
             style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}
           >
             <div className="flex items-center gap-2.5 px-3 mb-2">

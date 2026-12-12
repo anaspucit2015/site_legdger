@@ -991,6 +991,192 @@ export class ReportsService {
     return buildAllBalancesWorkbook('Vendors', 'Contact Person', 'Phone', rows, rangeStart, rangeEnd);
   }
 
+  // ── Vendor Payments Report ──────────────────────────────────────────────
+  // "Who was paid, how much, when" across all vendors -- distinct from the
+  // per-vendor ledger (getTransactions in vendors.service.ts), which shows
+  // every transaction type for one vendor at a time.
+
+  private vendorPaymentsDateRange(filters: { dateFrom?: string; dateTo?: string }) {
+    if (!filters.dateFrom && !filters.dateTo) {
+      const now = new Date();
+      return {
+        from: new Date(now.getFullYear(), now.getMonth(), 1),
+        to:   new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999),
+      };
+    }
+    return {
+      from: filters.dateFrom ? new Date(filters.dateFrom) : undefined,
+      to:   filters.dateTo   ? new Date(new Date(filters.dateTo).setHours(23, 59, 59, 999)) : undefined,
+    };
+  }
+
+  private async getVendorPayments(filters: { dateFrom?: string; dateTo?: string; vendorId?: string }) {
+    const { from, to } = this.vendorPaymentsDateRange(filters);
+
+    const transactions = await this.prisma.vendorTransaction.findMany({
+      where: {
+        type: 'VENDOR_PAYMENT',
+        reversedBy: { none: {} }, // a reversed payment was never actually delivered -- exclude it
+        ...(filters.vendorId && { vendorId: filters.vendorId }),
+        ...((from || to) && {
+          createdAt: {
+            ...(from && { gte: from }),
+            ...(to   && { lte: to }),
+          },
+        }),
+      },
+      include: {
+        vendor:      { select: { name: true } },
+        performedBy: { select: { name: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const payments = transactions.map((t) => ({
+      id:              t.id,
+      vendorId:        t.vendorId,
+      vendorName:      t.vendor.name,
+      amount:          Number(t.amount),
+      paymentMethod:   t.paymentMethod,
+      paymentRef:      t.paymentRef,
+      notes:           t.notes,
+      performedByName: t.performedBy.name,
+      createdAt:       t.createdAt,
+    }));
+
+    const byVendor = new Map<string, { vendorId: string; vendorName: string; paymentCount: number; totalPaid: number; lastPaymentDate: Date }>();
+    for (const p of payments) {
+      const existing = byVendor.get(p.vendorId);
+      if (existing) {
+        existing.paymentCount += 1;
+        existing.totalPaid    += p.amount;
+        if (p.createdAt > existing.lastPaymentDate) existing.lastPaymentDate = p.createdAt;
+      } else {
+        byVendor.set(p.vendorId, {
+          vendorId: p.vendorId, vendorName: p.vendorName,
+          paymentCount: 1, totalPaid: p.amount, lastPaymentDate: p.createdAt,
+        });
+      }
+    }
+    const summary = [...byVendor.values()].sort((a, b) => b.totalPaid - a.totalPaid);
+    const grandTotal = payments.reduce((sum, p) => sum + p.amount, 0);
+
+    return {
+      dateFrom: (from ?? null)?.toISOString().slice(0, 10) ?? null,
+      dateTo:   (to   ?? null)?.toISOString().slice(0, 10) ?? null,
+      grandTotal,
+      totalCount: payments.length,
+      summary,
+      payments,
+    };
+  }
+
+  async getVendorPaymentsReport(filters: { dateFrom?: string; dateTo?: string; vendorId?: string }) {
+    return this.getVendorPayments(filters);
+  }
+
+  async generateVendorPaymentsExcelReport(filters: { dateFrom?: string; dateTo?: string; vendorId?: string }): Promise<ExcelJS.Buffer> {
+    const report = await this.getVendorPayments(filters);
+
+    const workbook   = new ExcelJS.Workbook();
+    workbook.creator = 'SiteLedger';
+    workbook.created = new Date();
+
+    const navyFill: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1B2A4A' } };
+    const navyFont: Partial<ExcelJS.Font> = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 };
+    const boldFont: Partial<ExcelJS.Font> = { bold: true };
+
+    // ── Sheet 1: Summary (one row per vendor) ──────────────────────────────
+    const sum_sheet = workbook.addWorksheet('Summary', { pageSetup: { orientation: 'landscape', fitToPage: true } });
+    sum_sheet.columns = [
+      { header: 'Vendor',             key: 'vendorName',      width: 28 },
+      { header: '# Payments',         key: 'paymentCount',    width: 14 },
+      { header: 'Total Paid (PKR)',   key: 'totalPaid',       width: 20 },
+      { header: 'Last Payment Date',  key: 'lastPaymentDate', width: 18 },
+    ];
+    sum_sheet.getRow(1).eachCell((cell) => {
+      cell.fill = navyFill; cell.font = navyFont;
+      cell.alignment = { vertical: 'middle', horizontal: 'center' };
+      cell.border = { bottom: { style: 'thin', color: { argb: 'FFE8A33D' } } };
+    });
+    sum_sheet.getRow(1).height = 22;
+
+    report.summary.forEach((row, idx) => {
+      const rowBg = idx % 2 === 0 ? 'FFF8F9FA' : 'FFFFFFFF';
+      const r = sum_sheet.addRow({
+        vendorName:      row.vendorName,
+        paymentCount:    row.paymentCount,
+        totalPaid:       row.totalPaid,
+        lastPaymentDate: new Date(row.lastPaymentDate).toLocaleDateString('en-PK'),
+      });
+      r.eachCell({ includeEmpty: true }, (cell) => { cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } }; cell.alignment = { vertical: 'middle' }; });
+      r.getCell('paymentCount').alignment    = { horizontal: 'center', vertical: 'middle' };
+      r.getCell('totalPaid').numFmt          = '#,##0';
+      r.getCell('totalPaid').alignment       = { horizontal: 'right', vertical: 'middle' };
+      r.getCell('totalPaid').font            = boldFont;
+      r.getCell('lastPaymentDate').alignment = { horizontal: 'center', vertical: 'middle' };
+    });
+    if (report.summary.length === 0) {
+      sum_sheet.addRow({ vendorName: 'No payments found for the selected filters.' });
+    } else {
+      const tr = sum_sheet.addRow({ vendorName: 'TOTAL', paymentCount: report.totalCount, totalPaid: report.grandTotal });
+      tr.eachCell({ includeEmpty: true }, (cell) => { cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8F4F8' } }; cell.font = boldFont; cell.alignment = { vertical: 'middle' }; });
+      tr.getCell('paymentCount').alignment = { horizontal: 'center', vertical: 'middle' };
+      tr.getCell('totalPaid').numFmt       = '#,##0';
+      tr.getCell('totalPaid').alignment    = { horizontal: 'right', vertical: 'middle' };
+    }
+    sum_sheet.views = [{ state: 'frozen', ySplit: 1 }];
+
+    // ── Sheet 2: Payments (one row per payment) ────────────────────────────
+    const pay_sheet = workbook.addWorksheet('Payments', { pageSetup: { orientation: 'landscape', fitToPage: true } });
+    pay_sheet.columns = [
+      { header: 'Date',             key: 'date',      width: 14 },
+      { header: 'Vendor',           key: 'vendor',    width: 26 },
+      { header: 'Amount (PKR)',     key: 'amount',    width: 16 },
+      { header: 'Payment Method',   key: 'method',    width: 20 },
+      { header: 'Payment Ref',      key: 'ref',       width: 20 },
+      { header: 'Notes',            key: 'notes',     width: 28 },
+      { header: 'Recorded By',      key: 'recordedBy',width: 20 },
+    ];
+    pay_sheet.getRow(1).eachCell((cell) => {
+      cell.fill = navyFill; cell.font = navyFont;
+      cell.alignment = { vertical: 'middle', horizontal: 'center' };
+      cell.border = { bottom: { style: 'thin', color: { argb: 'FFE8A33D' } } };
+    });
+    pay_sheet.getRow(1).height = 22;
+
+    const methodLabels: Record<string, string> = {
+      CASH: 'Cash', BANK_TRANSFER: 'Bank Transfer', CHEQUE: 'Cheque', JAZZCASH_EASYPAISA: 'JazzCash / EasyPaisa',
+    };
+    report.payments.forEach((p, idx) => {
+      const rowBg = idx % 2 === 0 ? 'FFF8F9FA' : 'FFFFFFFF';
+      const row = pay_sheet.addRow({
+        date:        new Date(p.createdAt).toLocaleDateString('en-PK'),
+        vendor:      p.vendorName,
+        amount:      p.amount,
+        method:      p.paymentMethod ? (methodLabels[p.paymentMethod] ?? p.paymentMethod) : '—',
+        ref:         p.paymentRef ?? '—',
+        notes:       p.notes ?? '—',
+        recordedBy:  p.performedByName,
+      });
+      row.eachCell({ includeEmpty: true }, (cell) => { cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } }; cell.alignment = { vertical: 'middle' }; });
+      row.getCell('amount').numFmt    = '#,##0';
+      row.getCell('amount').alignment = { horizontal: 'right', vertical: 'middle' };
+      row.getCell('amount').font      = boldFont;
+    });
+    if (report.payments.length === 0) {
+      pay_sheet.addRow({ date: '—', vendor: 'No payments found for the selected filters.' });
+    } else {
+      const tr = pay_sheet.addRow({ vendor: 'TOTAL', amount: report.grandTotal });
+      tr.getCell('vendor').font = boldFont; tr.getCell('amount').font = boldFont;
+      tr.getCell('amount').alignment = { horizontal: 'right', vertical: 'middle' };
+      tr.getCell('vendor').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8F4F8' } };
+    }
+    pay_sheet.views = [{ state: 'frozen', ySplit: 1 }];
+
+    return workbook.xlsx.writeBuffer();
+  }
+
   async generateInvoiceReport(filters: {
     siteId?: string;
     vendorId?: string;
