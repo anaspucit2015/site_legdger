@@ -39,10 +39,31 @@ export type VendorTransaction = {
   notes: string | null;
   performedById: string;
   createdAt: string;
-  invoice?: { invoiceNumber: number } | null;
-  bill?: { billNumber: number } | null;
+  invoice?: {
+    invoiceNumber: number;
+    description?: string | null;
+    unit?: string | null;
+    quantity?: string | null;
+    customTaskName?: string | null;
+    task?: { name: string } | null;
+  } | null;
+  bill?: {
+    billNumber: number;
+    description?: string | null;
+    lineItems?: {
+      unit: string;
+      quantity: string;
+      customTaskName?: string | null;
+      task?: { name: string } | null;
+    }[];
+  } | null;
   performedBy?: { name: string };
-  reverses?: { id: string; type: string } | null;
+  reverses?: {
+    id: string;
+    type: string;
+    invoice?: { invoiceNumber: number } | null;
+    bill?: { billNumber: number } | null;
+  } | null;
   reversedBy?: { id: string }[];
 };
 
@@ -130,11 +151,13 @@ export const vendorsApi = baseApi.injectEndpoints({
       query: ({ id, ...body }) => ({ url: `/vendors/${id}/pay`, method: 'POST', body }),
       invalidatesTags: ['Vendor', 'VendorTransaction'],
     }),
-    getVendorTransactions: build.query<VendorTransactionLedger, { id: string; page?: number; limit?: number }>({
-      query: ({ id, page, limit }) => {
+    getVendorTransactions: build.query<VendorTransactionLedger, { id: string; page?: number; limit?: number; dateFrom?: string; dateTo?: string }>({
+      query: ({ id, page, limit, dateFrom, dateTo }) => {
         const qs = new URLSearchParams();
         if (page) qs.set('page', String(page));
         if (limit) qs.set('limit', String(limit));
+        if (dateFrom) qs.set('dateFrom', dateFrom);
+        if (dateTo) qs.set('dateTo', dateTo);
         const str = qs.toString();
         return str ? `/vendors/${id}/transactions?${str}` : `/vendors/${id}/transactions`;
       },

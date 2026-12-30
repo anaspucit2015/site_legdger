@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { use } from 'react';
 import Link from 'next/link';
 import {
@@ -11,10 +11,11 @@ import { getToken } from '@/lib/auth';
 import {
   Button, Input, Modal,
   Table, THead, TBody, Th, Tr, Td, TableEmpty, TableLoading,
-  PageHeader, Pagination,
+  PageHeader, Pagination, NativeSelect,
 } from '@/components/ui';
 import { ArrowLeft, RotateCcw, Eye, Download } from 'lucide-react';
 import { toast } from 'sonner';
+import { DatePreset, DATE_PRESETS_WITH_ALL, getPresetDateRange } from '@/lib/report-date-presets';
 
 function fmt(n: number) {
   return `Rs. ${n.toLocaleString()}`;
@@ -51,75 +52,189 @@ function docRef(txn: VendorTransaction) {
   return '—';
 }
 
+/* Download-only: the document number carries the type, e.g. "INV-00030 Approved",
+   so the Details column never has to repeat it. Rows with no linked document
+   (or whose invoice was later deleted) fall back to the plain type label. */
+function transactionTypeLabel(t: VendorTransaction): string {
+  const label = TYPE_LABELS[t.type] ?? t.type;
+  if (t.invoice) return `INV-${String(t.invoice.invoiceNumber).padStart(5, '0')} Approved`;
+  if (t.bill)    return `BILL-${String(t.bill.billNumber).padStart(5, '0')} Approved`;
+  return label;
+}
+
+/* What this transaction was actually for, as one readable sentence.
+   Invoice/bill rows get their real task + quantity; payment and advance rows
+   fall back to whatever free text was recorded. */
+function describeTransaction(t: VendorTransaction): string {
+  const parts: string[] = [];
+  // some task names / units carry stray whitespace from data entry
+  const clean = (s?: string | null) => (s ?? '').trim();
+  const qtyOf = (quantity?: string | null, unit?: string | null) => {
+    if (quantity == null) return '';
+    const u = clean(unit);
+    return u ? `${quantity} ${u}` : `${quantity}`;
+  };
+
+  if (t.invoice) {
+    // the invoice number already appears in the Type column
+    const task = clean(t.invoice.task?.name ?? t.invoice.customTaskName);
+    const qty  = qtyOf(t.invoice.quantity, t.invoice.unit);
+    if (task) parts.push(qty ? `${task} - ${qty}` : task);
+    else if (qty) parts.push(qty);
+    if (clean(t.invoice.description)) parts.push(clean(t.invoice.description));
+  } else if (t.bill) {
+    const items = (t.bill.lineItems ?? [])
+      .map((li) => {
+        const name = clean(li.task?.name ?? li.customTaskName) || 'Item';
+        return `${name} (${qtyOf(li.quantity, li.unit)})`;
+      })
+      .join(', ');
+    if (items) parts.push(items);
+    if (clean(t.bill.description)) parts.push(clean(t.bill.description));
+  } else if (t.type === 'REVERSAL') {
+    const r = t.reverses;
+    const target = r?.invoice
+      ? `INV-${String(r.invoice.invoiceNumber).padStart(5, '0')}`
+      : r?.bill
+      ? `BILL-${String(r.bill.billNumber).padStart(5, '0')}`
+      : r
+      ? (TYPE_LABELS[r.type] ?? r.type)
+      : '';
+    parts.push(target ? `Reverses ${target}` : 'Reversal');
+  }
+
+  if (t.type === 'VENDOR_PAYMENT') {
+    const method = t.paymentMethod ? (PAYMENT_METHOD_LABELS[t.paymentMethod] ?? t.paymentMethod) : '';
+    if (method) parts.push(t.paymentRef ? `${method} ${t.paymentRef}` : method);
+    else if (t.paymentRef) parts.push(t.paymentRef);
+    if (clean(t.invoiceReferenceNote)) parts.push(clean(t.invoiceReferenceNote));
+  }
+
+  // on a reversal, notes hold the reason the user typed -- label it so free
+  // text like "error" doesn't read as a system message
+  if (clean(t.notes)) {
+    parts.push(t.type === 'REVERSAL' ? `Reason: ${clean(t.notes)}` : clean(t.notes));
+  }
+
+  // ASCII-only separator: Excel mangles non-ASCII punctuation in CSV
+  return parts.join(' | ');
+}
+
 export default function VendorLedgerPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const [page, setPage] = useState(1);
-  const { data, isLoading } = useGetVendorTransactionsQuery({ id, page });
+  // period filter -- drives the table and pre-fills the download modal
+  const [filterPreset, setFilterPreset] = useState<DatePreset>('all');
+  const [filterFrom,   setFilterFrom]   = useState('');
+  const [filterTo,     setFilterTo]     = useState('');
+  const activeRange = filterPreset !== 'all' && filterFrom && filterTo
+    ? { dateFrom: filterFrom, dateTo: filterTo }
+    : {};
+
+  const { data, isFetching } = useGetVendorTransactionsQuery({ id, page, ...activeRange });
   const [reverseTransaction, { isLoading: reversing }] = useReverseVendorTransactionMutation();
+
+  // Changing the filter makes a new cache key, so `data` is briefly undefined.
+  // Hold the last result so the table swaps in place instead of flashing a
+  // full-page loader on every filter change.
+  const [lastData, setLastData] = useState<typeof data>(undefined);
+  useEffect(() => { if (data) setLastData(data); }, [data]);
+  // never carry one vendor's rows over into another vendor's page
+  useEffect(() => { setLastData(undefined); }, [id]);
+  const view = data ?? lastData;
+
+  function chooseFilterPreset(p: DatePreset) {
+    setFilterPreset(p);
+    setPage(1);
+    if (p !== 'custom') {
+      const { from, to } = getPresetDateRange(p);
+      setFilterFrom(from);
+      setFilterTo(to);
+    }
+  }
 
   const [reverseTarget, setReverseTarget] = useState<VendorTransaction | null>(null);
   const [reverseReason, setReverseReason] = useState('');
   const [viewTarget,    setViewTarget]    = useState<VendorTransaction | null>(null);
   const [downloading,   setDownloading]   = useState(false);
 
+  // download date range (the ledger table itself is never filtered)
+  const [downloadOpen, setDownloadOpen] = useState(false);
+  const [preset,       setPreset]       = useState<DatePreset>('all');
+  const [dateFrom,     setDateFrom]     = useState('');
+  const [dateTo,       setDateTo]       = useState('');
+
+  // start from whatever the page is already showing, so the download matches
+  // the rows on screen unless the user deliberately changes it here
+  function openDownload() {
+    setPreset(filterPreset);
+    setDateFrom(filterFrom);
+    setDateTo(filterTo);
+    setDownloadOpen(true);
+  }
+
+  function choosePreset(p: DatePreset) {
+    setPreset(p);
+    if (p !== 'custom') {
+      const { from, to } = getPresetDateRange(p);
+      setDateFrom(from);
+      setDateTo(to);
+    }
+  }
+
+  const canDownload = preset === 'all' || (!!dateFrom && !!dateTo);
+
   async function handleDownload() {
     setDownloading(true);
     try {
       const base = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
-      const res = await fetch(`${base}/vendors/${id}/transactions?limit=9999`, {
+      const qs = new URLSearchParams({ limit: '9999' });
+      if (preset !== 'all' && dateFrom) qs.set('dateFrom', dateFrom);
+      if (preset !== 'all' && dateTo)   qs.set('dateTo',   dateTo);
+      const res = await fetch(`${base}/vendors/${id}/transactions?${qs}`, {
         headers: { Authorization: `Bearer ${getToken()}` },
       });
       const json: { data: VendorTransaction[]; summary: typeof summary } = await res.json();
       const rows = json.data;
       const vendorName = json.summary?.vendorName ?? 'Vendor';
 
-      const PAYMENT_METHOD_LABELS: Record<string, string> = {
-        CASH: 'Cash', BANK_TRANSFER: 'Bank Transfer',
-        CHEQUE: 'Cheque', JAZZCASH_EASYPAISA: 'JazzCash / EasyPaisa',
-      };
-
       const csvRows = [
-        ['Date', 'Type', 'Document', 'Amount (PKR)', 'Outstanding After (PKR)', 'Advance After (PKR)', 'Payment Method', 'Payment Ref', 'Reference Note', 'Notes', 'Performed By'],
+        ['Date', 'Type', 'Details', 'Amount (PKR)', 'Outstanding After (PKR)', 'Advance After (PKR)', 'Recorded By'],
         ...rows.map((t) => {
-          const docRef = t.invoice
-            ? `INV-${String(t.invoice.invoiceNumber).padStart(5, '0')}`
-            : t.bill
-            ? `BILL-${String(t.bill.billNumber).padStart(5, '0')}`
-            : '';
           const isReversal = t.type === 'REVERSAL';
           const amountStr = isReversal ? `-${Number(t.amount).toFixed(2)}` : Number(t.amount).toFixed(2);
           return [
             new Date(t.createdAt).toLocaleDateString(),
-            TYPE_LABELS[t.type] ?? t.type,
-            docRef,
+            transactionTypeLabel(t),
+            describeTransaction(t),
             amountStr,
             Number(t.outstandingAfter).toFixed(2),
             Number(t.advanceAfter).toFixed(2),
-            t.paymentMethod ? (PAYMENT_METHOD_LABELS[t.paymentMethod] ?? t.paymentMethod) : '',
-            t.paymentRef ?? '',
-            t.invoiceReferenceNote ?? '',
-            t.notes ?? '',
             t.performedBy?.name ?? '',
           ].map((v) => `"${String(v).replace(/"/g, '""')}"`);
         }),
       ];
 
       const csv = csvRows.map((r) => r.join(',')).join('\n');
-      const blob = new Blob([csv], { type: 'text/csv' });
+      // BOM: without it Excel reads the file as Mac Roman and mangles any
+      // non-ASCII character in vendor names, task names or notes
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${vendorName.replace(/\s+/g, '_')}_Ledger_${new Date().toISOString().slice(0, 10)}.csv`;
+      const rangePart = preset === 'all' ? 'All-Time' : `${dateFrom}_to_${dateTo}`;
+      a.download = `${vendorName.replace(/\s+/g, '_')}_Ledger_${rangePart}.csv`;
       a.click();
       URL.revokeObjectURL(url);
+      setDownloadOpen(false);
     } finally {
       setDownloading(false);
     }
   }
 
-  const transactions = data?.data ?? [];
-  const summary = data?.summary;
-  const total = data?.total ?? 0;
+  const transactions = view?.data ?? [];
+  const summary = view?.summary;
+  const total = view?.total ?? 0;
 
   async function handleReverse(e: React.FormEvent) {
     e.preventDefault();
@@ -139,16 +254,41 @@ export default function VendorLedgerPage({ params }: { params: Promise<{ id: str
       <PageHeader
         title={summary ? summary.vendorName : 'Vendor Ledger'}
         subtitle="Transaction Ledger"
-        action={
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" loading={downloading} onClick={handleDownload}>
-              <Download size={14} /> Download Report
+        leading={
+          <Link href="/admin/vendors" aria-label="Back to Vendors">
+            <Button variant="ghost" size="sm">
+              <ArrowLeft size={18} />
             </Button>
-            <Link href="/admin/vendors">
-              <Button variant="outline" size="sm">
-                <ArrowLeft size={14} /> Back to Vendors
-              </Button>
-            </Link>
+          </Link>
+        }
+        action={
+          <div className="flex items-center gap-2">
+            <NativeSelect
+              value={filterPreset}
+              onChange={(v) => chooseFilterPreset(v as DatePreset)}
+              options={DATE_PRESETS_WITH_ALL}
+            />
+            {filterPreset !== 'all' && (
+              <>
+                <input
+                  type="date"
+                  className="sl-input"
+                  style={{ width: 150 }}
+                  value={filterFrom}
+                  onChange={(e) => { setFilterPreset('custom'); setPage(1); setFilterFrom(e.target.value); }}
+                />
+                <input
+                  type="date"
+                  className="sl-input"
+                  style={{ width: 150 }}
+                  value={filterTo}
+                  onChange={(e) => { setFilterPreset('custom'); setPage(1); setFilterTo(e.target.value); }}
+                />
+              </>
+            )}
+            <Button onClick={openDownload}>
+              <Download size={15} /> Download Report
+            </Button>
           </div>
         }
       />
@@ -175,11 +315,36 @@ export default function VendorLedgerPage({ params }: { params: Promise<{ id: str
         </div>
       )}
 
-      {isLoading ? (
+      {/* first load blanks the page; later fetches keep the layout and show
+          the same spinner over the top so the list never jumps */}
+      {!view && isFetching ? (
         <TableLoading />
-      ) : transactions.length === 0 ? (
-        <TableEmpty message="No transactions yet." />
       ) : (
+        <div style={{ position: 'relative' }}>
+          {isFetching && (
+            <div
+              className="flex flex-col items-center justify-center gap-3"
+              style={{
+                position: 'absolute', inset: 0, zIndex: 10, borderRadius: 12,
+                background: 'rgba(246,245,241,0.75)',
+              }}
+            >
+              <svg className="animate-spin" width="32" height="32" viewBox="0 0 32 32" fill="none">
+                <circle cx="16" cy="16" r="13" stroke="var(--border)" strokeWidth="3" />
+                <path d="M16 3a13 13 0 0 1 13 13" stroke="var(--navy)" strokeWidth="3" strokeLinecap="round" />
+              </svg>
+              <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Loading…</p>
+            </div>
+          )}
+          {transactions.length === 0 ? (
+            <TableEmpty
+              message={
+                filterPreset === 'all'
+                  ? 'No transactions yet.'
+                  : 'No transactions in the selected period.'
+              }
+            />
+          ) : (
         <Table>
           <THead>
             <tr>
@@ -238,6 +403,8 @@ export default function VendorLedgerPage({ params }: { params: Promise<{ id: str
             })}
           </TBody>
         </Table>
+          )}
+        </div>
       )}
       <Pagination page={page} total={total} limit={20} onChange={setPage} />
 
@@ -320,6 +487,101 @@ export default function VendorLedgerPage({ params }: { params: Promise<{ id: str
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Download date range */}
+      <Modal
+        open={downloadOpen}
+        onClose={() => setDownloadOpen(false)}
+        title="Download Ledger"
+        subtitle={summary ? `${summary.vendorName} · ${total} transaction${total === 1 ? '' : 's'} on record` : undefined}
+      >
+        <div className="space-y-4">
+          {summary && (
+            <div
+              className="grid grid-cols-3 gap-3 rounded-lg px-4 py-3"
+              style={{ background: 'var(--paper)', border: '1px solid var(--border)' }}
+            >
+              {[
+                { label: 'Outstanding', value: fmt(summary.outstandingBalance) },
+                { label: 'Advance',     value: fmt(summary.advanceBalance) },
+                { label: 'Net Payable', value: fmt(summary.netPayable) },
+              ].map((s) => (
+                <div key={s.label}>
+                  <p className="text-xs" style={{ color: 'var(--text-muted)' }}>{s.label}</p>
+                  <p className="text-sm font-semibold" style={{ color: 'var(--navy)' }}>{s.value}</p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
+            Period
+          </p>
+
+          <div className="flex gap-2 flex-wrap">
+            {DATE_PRESETS_WITH_ALL.map((p) => (
+              <button
+                key={p.value}
+                type="button"
+                onClick={() => choosePreset(p.value)}
+                className="px-3 py-1.5 rounded-lg text-sm font-medium transition-all cursor-pointer"
+                style={{
+                  background: preset === p.value ? 'var(--navy)' : 'var(--paper)',
+                  color:      preset === p.value ? '#fff'        : 'var(--text-secondary)',
+                  border:     `1.5px solid ${preset === p.value ? 'var(--navy)' : 'var(--border)'}`,
+                }}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+
+          {preset !== 'all' && (
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--text-secondary)' }}>
+                  From
+                </label>
+                <input
+                  type="date"
+                  className="sl-input"
+                  value={dateFrom}
+                  onChange={(e) => { setPreset('custom'); setDateFrom(e.target.value); }}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--text-secondary)' }}>
+                  To
+                </label>
+                <input
+                  type="date"
+                  className="sl-input"
+                  value={dateTo}
+                  onChange={(e) => { setPreset('custom'); setDateTo(e.target.value); }}
+                />
+              </div>
+            </div>
+          )}
+
+          <p className="text-xs pt-1" style={{ color: 'var(--text-muted)', borderTop: '1px solid var(--border)' }}>
+            {summary?.vendorName ?? 'Vendor'}
+            {preset === 'all'
+              ? ' · All time'
+              : dateFrom && dateTo
+              ? ` · ${dateFrom} → ${dateTo}`
+              : ' · pick a start and end date'}
+            {' · CSV'}
+          </p>
+
+          <div className="flex gap-3 justify-end pt-1">
+            <Button type="button" variant="outline" onClick={() => setDownloadOpen(false)}>Cancel</Button>
+            <Button onClick={handleDownload} loading={downloading} disabled={!canDownload || downloading}>
+              <Download size={14} />
+              {downloading ? 'Preparing…' : 'Download'}
+            </Button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

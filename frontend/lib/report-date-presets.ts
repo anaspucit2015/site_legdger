@@ -1,9 +1,22 @@
-export type DatePreset = 'daily' | 'weekly' | 'monthly' | 'custom';
+export type DatePreset = 'daily' | 'weekly' | 'monthly' | 'all' | 'custom';
+
+const RELATIVE_PRESETS: { value: DatePreset; label: string }[] = [
+  { value: 'daily',   label: 'Today'      },
+  { value: 'weekly',  label: 'This Week'  },
+  { value: 'monthly', label: 'This Month' },
+];
 
 export const DATE_PRESETS: { value: DatePreset; label: string }[] = [
-  { value: 'daily',   label: 'Today'        },
-  { value: 'weekly',  label: 'This Week'    },
-  { value: 'monthly', label: 'This Month'   },
+  ...RELATIVE_PRESETS,
+  { value: 'custom',  label: 'Custom Range' },
+];
+
+// 'all' sends no date filter at all. Only for reports whose endpoint treats
+// "no dates" as "everything" -- NOT for vendor payments, where the backend
+// falls back to the current month instead.
+export const DATE_PRESETS_WITH_ALL: { value: DatePreset; label: string }[] = [
+  ...RELATIVE_PRESETS,
+  { value: 'all',     label: 'All Time'     },
   { value: 'custom',  label: 'Custom Range' },
 ];
 
@@ -20,5 +33,7 @@ export function getPresetDateRange(preset: DatePreset): { from: string; to: stri
     const from = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
     return { from, to: toStr };
   }
+  // 'all' and 'custom' both start with an empty range; 'all' keeps it empty so
+  // no date params are sent, 'custom' waits for the user to pick dates.
   return { from: '', to: '' };
 }

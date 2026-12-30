@@ -217,25 +217,69 @@ export class VendorsService {
 
   // ─── Transactions Ledger ──────────────────────────────────────────────────
 
-  async getTransactions(id: string, page = 1, limit = 20) {
+  async getTransactions(id: string, page = 1, limit = 20, dateFrom?: string, dateTo?: string) {
     await this.findOne(id);
     const skip = (page - 1) * limit;
 
+    // optional -- omitted by the ledger screen and the payments screen, used by
+    // the ledger download when a date range is chosen. An unparseable date is
+    // rejected rather than passed to Prisma as Invalid Date.
+    const parse = (value: string | undefined, endOfDay: boolean) => {
+      if (!value) return undefined;
+      const d = new Date(endOfDay ? new Date(value).setHours(23, 59, 59, 999) : value);
+      if (Number.isNaN(d.getTime())) {
+        throw new BadRequestException(`Invalid date: ${value}`);
+      }
+      return d;
+    };
+    const from = parse(dateFrom, false);
+    const to = parse(dateTo, true);
+    const where = {
+      vendorId: id,
+      ...((from || to) && {
+        createdAt: { ...(from && { gte: from }), ...(to && { lte: to }) },
+      }),
+    };
+
     const [data, total, vendor] = await Promise.all([
       this.prisma.vendorTransaction.findMany({
-        where: { vendorId: id },
+        where,
         include: {
-          invoice: { select: { invoiceNumber: true } },
-          bill: { select: { billNumber: true } },
+          // task/line-item detail is read-only context so the ledger download can
+          // show what an invoice or bill was actually for, not just its number
+          invoice: {
+            select: {
+              invoiceNumber: true, description: true, unit: true, quantity: true,
+              customTaskName: true, task: { select: { name: true } },
+            },
+          },
+          bill: {
+            select: {
+              billNumber: true, description: true,
+              lineItems: {
+                select: {
+                  unit: true, quantity: true, customTaskName: true,
+                  task: { select: { name: true } },
+                },
+              },
+            },
+          },
           performedBy: { select: { name: true } },
-          reverses: { select: { id: true, type: true } },
+          reverses: {
+            select: {
+              id: true, type: true,
+              // so a reversal can name the document it cancelled
+              invoice: { select: { invoiceNumber: true } },
+              bill: { select: { billNumber: true } },
+            },
+          },
           reversedBy: { select: { id: true } },
         },
         orderBy: { createdAt: 'desc' },
         skip,
         take: limit,
       }),
-      this.prisma.vendorTransaction.count({ where: { vendorId: id } }),
+      this.prisma.vendorTransaction.count({ where }),
       this.prisma.vendor.findUnique({
         where: { id },
         select: { currentBalance: true, advanceBalance: true, name: true },
