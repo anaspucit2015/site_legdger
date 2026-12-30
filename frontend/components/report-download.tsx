@@ -2,17 +2,18 @@
 import { useState, useEffect } from 'react';
 import { Download, X } from 'lucide-react';
 import { useGetActiveSitesQuery } from '@/lib/api/sitesApi';
-import { Button, PageHeader, Select } from '@/components/ui';
+import { Button, PageHeader, Select, SearchableSelect } from '@/components/ui';
 import { getToken } from '@/lib/auth';
-import { DatePreset, DATE_PRESETS, getPresetDateRange } from '@/lib/report-date-presets';
+import { DatePreset, DATE_PRESETS_WITH_ALL, getPresetDateRange } from '@/lib/report-date-presets';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 
 export function ClearableSelect({
-  label, value, onChange, options, placeholder, loading,
+  label, value, onChange, options, placeholder, loading, searchable,
 }: {
   label: string; value: string; onChange: (v: string) => void;
   options: { value: string; label: string }[]; placeholder?: string; loading?: boolean;
+  searchable?: boolean;
 }) {
   return (
     <div>
@@ -20,7 +21,8 @@ export function ClearableSelect({
         <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
           {loading ? `Loading ${label.toLowerCase()}…` : label}
         </span>
-        {value && (
+        {/* SearchableSelect carries its own clear (X) button on the trigger */}
+        {value && !searchable && (
           <button
             type="button"
             onClick={() => onChange('')}
@@ -31,12 +33,21 @@ export function ClearableSelect({
           </button>
         )}
       </div>
-      <Select
-        value={value}
-        onChange={onChange}
-        options={options}
-        placeholder={loading ? 'Loading…' : placeholder}
-      />
+      {searchable ? (
+        <SearchableSelect
+          value={value}
+          onChange={onChange}
+          options={options}
+          placeholder={loading ? 'Loading…' : placeholder}
+        />
+      ) : (
+        <Select
+          value={value}
+          onChange={onChange}
+          options={options}
+          placeholder={loading ? 'Loading…' : placeholder}
+        />
+      )}
     </div>
   );
 }
@@ -101,7 +112,8 @@ export function ReportDownload() {
   const vendorOptions     = vendors.map((v) => ({ value: v.id, label: v.name }));
   const supervisorOptions = supervisors.map((s) => ({ value: s.id, label: s.name }));
 
-  const canDownload = !!dateFrom && !!dateTo;
+  // 'all' deliberately sends no dates; every other preset needs a full range.
+  const canDownload = preset === 'all' || (!!dateFrom && !!dateTo);
 
   async function handleDownload() {
     setError('');
@@ -130,7 +142,9 @@ export function ReportDownload() {
       const url      = URL.createObjectURL(blob);
       const a        = document.createElement('a');
       a.href         = url;
-      a.download     = `report-${dateFrom}-to-${dateTo}.xlsx`;
+      a.download     = preset === 'all'
+        ? 'report-all-time.xlsx'
+        : `report-${dateFrom}-to-${dateTo}.xlsx`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -171,6 +185,7 @@ export function ReportDownload() {
                 onChange={setSiteId}
                 options={siteOptions}
                 placeholder="All sites"
+                searchable
               />
               <ClearableSelect
                 label="Site Supervisor"
@@ -179,6 +194,7 @@ export function ReportDownload() {
                 options={supervisorOptions}
                 placeholder="All supervisors"
                 loading={loadingSupervisors}
+                searchable
               />
               <ClearableSelect
                 label="Vendor"
@@ -187,6 +203,7 @@ export function ReportDownload() {
                 options={vendorOptions}
                 placeholder="All vendors"
                 loading={loadingVendors}
+                searchable
               />
               <ClearableSelect
                 label="Status"
@@ -209,7 +226,7 @@ export function ReportDownload() {
               Date Range
             </p>
             <div className="flex gap-2 flex-wrap mb-4">
-              {DATE_PRESETS.map((p) => (
+              {DATE_PRESETS_WITH_ALL.map((p) => (
                 <button
                   key={p.value}
                   type="button"
@@ -261,7 +278,9 @@ export function ReportDownload() {
           <div className="flex items-center justify-between gap-6 pt-4" style={{ borderTop: '1px solid var(--border)' }}>
             <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
               {summaryParts.join(' · ')}
-              {dateFrom && ` · ${dateFrom} → ${dateTo}`}
+              {preset === 'all'
+                ? ' · All time'
+                : dateFrom && ` · ${dateFrom} → ${dateTo}`}
             </p>
             <Button
               onClick={handleDownload}
