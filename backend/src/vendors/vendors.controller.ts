@@ -99,8 +99,10 @@ export class VendorsController {
     @Param('id') id: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
+    @Query('dateFrom') dateFrom?: string,
+    @Query('dateTo') dateTo?: string,
   ) {
-    return this.vendorsService.getTransactions(id, Number(page) || 1, Number(limit) || 20);
+    return this.vendorsService.getTransactions(id, Number(page) || 1, Number(limit) || 20, dateFrom, dateTo);
   }
 
   @UseGuards(RolesGuard)
